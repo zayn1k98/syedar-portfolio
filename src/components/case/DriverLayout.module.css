@@ -1,0 +1,91 @@
+.layout {
+  padding-bottom: var(--s12);
+}
+
+.flow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s12);
+}
+
+.opening,
+.closing {
+  row-gap: var(--s8);
+}
+
+.opening > *,
+.closing > *,
+.decisions,
+.narrow {
+  grid-column: 1 / -1;
+}
+
+.wide {
+  display: grid;
+  gap: var(--s4);
+}
+
+.spaceTitle {
+  max-width: 14em;
+  margin-bottom: var(--s2);
+}
+
+@media (min-width: 640px) {
+  .flow {
+    gap: var(--s16);
+  }
+
+  .problem {
+    grid-column: 1 / span 8;
+  }
+
+  .context {
+    grid-column: 1 / span 6;
+  }
+
+  .constraints {
+    grid-column: 7 / span 6;
+  }
+
+  .decisions,
+  .narrow {
+    max-width: 62ch;
+    margin-left: auto;
+  }
+
+  .outcome {
+    grid-column: 1 / span 7;
+  }
+
+  .lessons {
+    grid-column: 8 / span 5;
+  }
+}
+
+@media (min-width: 1024px) {
+  .problem {
+    grid-column: 2 / span 7;
+  }
+
+  .context {
+    grid-column: 2 / span 4;
+  }
+
+  .constraints {
+    grid-column: 8 / span 4;
+    margin-top: var(--s8);
+  }
+
+  .decisions,
+  .narrow {
+    margin-right: calc((100% + var(--gap)) / 12);
+  }
+
+  .outcome {
+    grid-column: 2 / span 6;
+  }
+
+  .lessons {
+    grid-column: 9 / span 4;
+  }
+}

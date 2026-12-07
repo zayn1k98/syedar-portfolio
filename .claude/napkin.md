@@ -1,0 +1,93 @@
+# Napkin Runbook
+
+## Curation Rules
+- Re-prioritize on every read.
+- Keep recurring, high-value notes only.
+- Max 10 items per category.
+- Each item includes date + "Do instead".
+
+## Content Integrity (Highest Priority)
+1. **[2026-12-07] No invented facts about Syed**
+   Do instead: write only from `src/content/claims.ts` and the brief; anything unconfirmed gets a visible proof mark; run `npm run docs:verify` after touching claims.
+2. **[2026-12-07] `~/Downloads/writing-block*.md` is the creative brief, not personal copy**
+   Do instead: treat personal passages as flagged drafts (`draft`, `essaysDraft`) until Syed supplies first-person writing.
+3. **[2026-12-07] Never use the account email as public contact**
+   Do instead: keep contact fields null (rendered as placeholders, no `mailto:`) until Syed gives them.
+
+## User Directives
+1. **[2026-12-07] The opening must look hand-written, not wiped (Syed: the wipe was "very linear")**
+   Do instead: keep the pen-stroke mask in `Intro.tsx` driven by `src/lib/signature.ts`; after any change to the name or script font run `npm run trace:signature` and look at `DEBUG` output and frame strips (stroke order is judged by eye, QA cannot).
+2. **[2026-12-07] Iteration 3: no job-search framing anywhere**
+   Do instead: Act V and footer copy are Syed's words (`closing` in `acts.ts`), contact is labelled "Get in touch", the résumé link lives in the footer only; never show "open to roles", countries, remote or sponsorship (the `openTo` fact stays unrendered).
+3. **[2026-12-07] Headline is "The Art of Figuring Things Out." (Syed's original; iteration 3 asked for one "similar to the original")**
+   Do instead: keep the wording; Act V ("The next thing to figure out.") and the footer ("Still figuring it out.") answer it. Emphasis goes on how it is set (three lines, italic accent `KEY` word in `ActOne.tsx`), not on new copy. Keep `site.tagline` and the three lines in step.
+4. **[2026-12-07] Plain language first, jargon behind a disclosure**
+   Do instead: keep "In brief" as what was built for whom (`person.brief`), with tools inside the "toolkit" `<details>`; do not put stack names in running prose on the home page.
+5. **[2026-12-07] Each fact once on the first screen (iteration 2)**
+   Do instead: the name appears only as the header signature (Pinyon Script, standing in for Edwardian); the hero h1 carries it as `sr-only`. Role, stack and city live in the facts line only.
+6. **[2026-12-07] Iteration 1 feedback (base template confirmed)**
+   Do instead: keep prominent act labels, prose (not table) for "In brief", compact illustrations, and Act IV about general engineering, not Flutter.
+7. **[2026-12-07] Widths between the QA columns hide layout bugs (header overflowed at 640-700px)**
+   Do instead: when the header or hero changes, check 640, 667x375 and 700 as well as the matrix widths, and read element edges, not only `scrollWidth` (a fixed header does not widen the page).
+8. **[2026-12-07] A scroll-linked fade resolves to 0 when the scroll range has no length (reduced motion, `.no-motion`)**
+   Do instead: pin such elements to `opacity: 1 !important` in those modes and assert their opacity in the reduced-motion QA block.
+9. **[2026-12-07] Controls are named for what they do**
+   Do instead: theme button text is "Switch to light/dark theme" via two CSS-switched spans (never a fixed `aria-label`: the server does not know the theme); chapter marks show `acts[].short`, sized to stay inside the page margin.
+10. **[2026-12-07] Employment section skipped for now**
+   Do instead: no employer or client names anywhere, no Act V timeline, no "Journey" nav item; case studies stay unattributed.
+
+## Execution & Validation
+1. **[2026-12-07] Validate against the production build, not dev**
+   Do instead: `npm run build`, `npx next start -p 3211`, then `BASE=http://localhost:3211 npm run qa` (85 checks; add `BROWSER=webkit` for Safari's engine; Playwright Firefox does not launch on this machine) and `npm run check:contrast`.
+2. **[2026-12-07] A text match in raw HTML also matches the RSC payload**
+   Do instead: assert on the element (`/<h1[^>]*>…/`) and on a never-seen URL when testing server output or status codes.
+3. **[2026-12-07] `sed` one-liners silently miss multi-line objects (e.g. `features` in `src/config.ts`)**
+   Do instead: grep the file after editing and confirm the built result changed before trusting a test.
+4. **[2026-12-07] Playwright `click` scrolls the target into view first**
+   Do instead: scroll the link into view yourself before recording scroll positions.
+5. **[2026-12-07] The intro covers `/` for ~3.9 s and blocks every probe**
+   Do instead: set `window.__noIntro = true` in an init script for any scripted visit to `/` (qa `open()` does unless `intro: true`); never wait on an in-page promise without a timeout (a null selector hung QA for 10 minutes).
+6. **[2026-12-07] Dev and production differ: React StrictMode double-runs effects, and CSS-module class names change shape**
+   Do instead: make effect clean-up safe to re-run (the intro stands down, it does not end); give test hooks a `data-*` attribute (`data-intro`) instead of matching class names; run new checks on the production build before trusting them.
+7. **[2026-12-07] Lenis carries its glide across a route change (page opened at 2933, not 0)**
+   Do instead: keep `stopInertiaOnNavigate` plus `reset()/stop()/start()` on pathname change in `Providers.tsx`; test navigation by clicking mid-glide, not after the page settles.
+8. **[2026-12-07] `el.getAnimations()` ignores children; one odd Lighthouse run is not a finding**
+   Do instead: use `getAnimations({ subtree: true })` when the animation lives on child nodes; repeat a bad Lighthouse run 5+ times and probe long tasks directly before blaming a change (and never start it right after a QA run).
+9. **[2026-12-07] A full-screen intro must yield to scroll restoration (reload mid-page)**
+   Do instead: end it on `scroll` and on `scrollY > 0` at mount; keep the "reloaded part-way down" QA check.
+
+## Performance
+1. **[2026-12-07] 3D set-up is the only measured scroll stutter (library evaluation, canvas creation)**
+   Do instead: keep scenes warming at idle in `Stage3D.tsx`, and after `intro:end` when the opening plays (mask/dashoffset animations run on the main thread, so a 60 ms task mid-opening is a visible hitch; anchoring to "written" only moved it into the move). Never mount a `<Canvas>` on scroll approach. Verify scroll with `CPU=4 npm run perf:scroll -- <route> light`, and any change near the opening with a rAF-gap probe over writing, move and the 1.5 s after.
+2. **[2026-12-07] On battery near 20%, headless Chrome renders everything at 30 fps (even a blank page)**
+   Do instead: check `pmset -g batt` and a blank-page rAF control before trusting or reporting any frame-rate number.
+3. **[2026-12-07] Headless Chrome is always 60 Hz; the built-in display is 120 Hz**
+   Do instead: `HEADED=1 npm run perf:scroll -- <route> <theme>` for real 120 Hz numbers (window must stay in front); budget is 8.3 ms a task. Repeat a run before believing a single hitch.
+4. **[2026-12-07] The first injected input stalls one frame ~16 ms even on an empty page**
+   Do instead: warm up input before tracing (the probe does); compare against an empty-page control before blaming the site.
+5. **[2026-12-07] A canvas with `frameloop="never"` compiles shaders on the frame it scrolls into view**
+   Do instead: keep `useFirstFrame` in off-screen scenes (one `advance()` in its own task after set-up).
+6. **[2026-12-07] `next dev` is not representative for smoothness**
+   Do instead: measure and demo on `npm run build && npm run start`; say which URL is dev and which is production.
+
+## Toolchain
+1. **[2026-12-07] WebKit sets SVG `<text>` without kerning; `getBBox()` is ink, not advance**
+   Do instead: place SVG text per word with measured `x` and `textLength` (see `signature.words`); compare letter positions with `getStartPositionOfChar` against a DOM Range, never bbox widths.
+2. **[2026-12-07] Next.js here is 16.5 with breaking changes**
+   Do instead: read `node_modules/next/dist/docs/` before using any Next API; `params` is a Promise, `cacheComponents` is on, `dynamicParams` is unsupported.
+3. **[2026-12-07] `notFound()` in a dynamic route streams 200 with an empty body on first visit**
+   Do instead: settle unknown slugs in `src/proxy.ts` (rewrite to an unmatched path); do not add a root `loading.tsx`.
+4. **[2026-12-07] Per-element Motion components cost main-thread time (home scored 89)**
+   Do instead: use `data-reveal` + the one IntersectionObserver in `Providers.tsx`; keep Motion for scroll-linked values only.
+5. **[2026-12-07] drei `<Line>` rebuilds geometry when `points` is a new array**
+   Do instead: pass a stable module-level array and mutate positions in `useFrame`.
+6. **[2026-12-07] CSS-module class names are hashed, and differently in dev and production**
+   Do instead: select by `data-*` hooks or structure in scripts; `[class*=name]` matched in dev and not in the production build.
+7. **[2026-12-07] zsh does not word-split `$r`, and unquoted `--include=*.ts` fails on no match**
+   Do instead: use `${=r}` to split a "route theme" pair in a loop; quote globs passed to grep.
+8. **[2026-12-07] An element the reveal observer marks before hydration logs a dev-only mismatch**
+   Do instead: keep `suppressHydrationWarning` on `Reveal`'s element; attributes the page sets itself are not React's.
+9. **[2026-12-07] `stroke-dasharray` with `vector-effect: non-scaling-stroke` draws broken strokes**
+   Do instead: animate SVG with `clip-path` or `offset-path`; hide `offset-path` signals under reduced motion and `.no-motion`.
+10. **[2026-12-07] `cd` into node_modules moves the session working directory**
+   Do instead: use absolute paths in shell commands.

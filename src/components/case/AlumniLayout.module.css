@@ -1,0 +1,63 @@
+.layout {
+  padding-bottom: var(--s12);
+}
+
+.split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s8);
+}
+
+/* On a phone the conversation comes after the decisions, where the story asks you to try it. */
+.story {
+  display: contents;
+}
+
+.story > * {
+  order: 1;
+}
+
+.phone {
+  order: 2;
+  display: grid;
+  justify-items: center;
+}
+
+.story > .tryIt {
+  order: 2;
+}
+
+.story > .tryIt ~ * {
+  order: 3;
+}
+
+@media (min-width: 640px) {
+  .phone {
+    justify-items: start;
+  }
+}
+
+@media (min-width: 900px) {
+  .split {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    column-gap: var(--s8);
+    align-items: start;
+  }
+
+  .phone {
+    order: 0;
+    position: sticky;
+    top: calc(var(--header) + var(--s3));
+    justify-items: center;
+  }
+
+  .story {
+    display: grid;
+    gap: var(--s12);
+    padding-block: var(--s4) var(--s8);
+  }
+
+  .story > * {
+    order: 0 !important;
+  }
+}

@@ -1,0 +1,378 @@
+/* ---------- Desktop header ---------- */
+
+.header {
+  position: fixed;
+  inset: 0 0 auto 0;
+  z-index: 50;
+  height: var(--header);
+  padding-inline: var(--margin);
+  display: flex;
+  align-items: center;
+  gap: var(--s4);
+  background: var(--bg);
+  font-size: var(--t-small);
+}
+
+/* The signature: the name in an English roundhand, written in once from left to right.
+   It is the only place the name is shown, so it is set large for a header. */
+.logo {
+  margin-right: auto;
+  padding: 0.28em 0.2em 0 0.1em;
+  font-family: var(--font-script);
+  font-size: clamp(1.75rem, 1.45rem + 1.5vw, 2.625rem);
+  line-height: 1;
+  white-space: nowrap;
+  color: var(--ink);
+  animation: sign var(--dur-l) var(--ease-out) both;
+}
+
+/* During the opening the name is on its way here; this one waits, and shows itself if script never finishes. */
+:global(html.intro) .logo,
+:global(html.intro-out) .logo {
+  visibility: hidden;
+}
+
+:global(html.intro) .logo {
+  animation:
+    sign var(--dur-l) var(--ease-out) both,
+    logoBail 1ms linear 7s forwards;
+}
+
+@keyframes logoBail {
+  to {
+    visibility: visible;
+  }
+}
+
+/* Negative insets leave room for the swashes above and below the line box. */
+@keyframes sign {
+  from {
+    clip-path: inset(-50% 100% -50% -5%);
+  }
+  to {
+    clip-path: inset(-50% -5% -50% -5%);
+  }
+}
+
+.primary ul {
+  display: flex;
+  gap: var(--s4);
+}
+
+.primary a {
+  color: var(--muted);
+  padding-block: var(--s1);
+}
+
+.primary a:hover,
+.primary a[aria-current] {
+  color: var(--ink);
+}
+
+.theme {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  font-family: var(--font-mono);
+  font-size: var(--t-meta);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+  transition: color var(--dur-s) var(--ease-out);
+}
+
+.theme:hover {
+  color: var(--ink);
+}
+
+.theme svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.toDark,
+.toLight {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s1);
+}
+
+.toLight {
+  display: none;
+}
+
+:global([data-theme="dark"]) .toDark {
+  display: none;
+}
+
+:global([data-theme="dark"]) .toLight {
+  display: inline-flex;
+}
+
+/* In the header the action's name is a tooltip. It stays in the accessibility tree while hidden. */
+.header .tip {
+  position: absolute;
+  top: calc(100% - 6px);
+  right: 0;
+  padding: 5px 8px;
+  white-space: nowrap;
+  background: var(--ink);
+  color: var(--bg);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--dur-s) var(--ease-out);
+}
+
+.header .theme:focus-visible .tip {
+  opacity: 1;
+}
+
+/* Hover only where there is a pointer that hovers: after a tap it would stay up. */
+@media (hover: hover) {
+  .header .theme:hover .tip {
+    opacity: 1;
+  }
+}
+
+/* ---------- Chapter index (desktop) ---------- */
+
+/* Each mark carries its name above it, set small enough to stay inside the page margin,
+   so the name of the current chapter can stay on screen without covering the content. */
+.chapters {
+  position: fixed;
+  right: clamp(6px, var(--margin) / 2 - 20px, 28px);
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 40;
+}
+
+.chapters a {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: flex-end;
+  gap: 4px;
+  height: 30px;
+  color: var(--muted);
+}
+
+.mark {
+  width: 14px;
+  height: 1.5px;
+  background: currentColor;
+  transition:
+    width var(--dur-m) var(--ease-out),
+    background-color var(--dur-s) var(--ease-out);
+}
+
+.chapterLabel {
+  font-family: var(--font-mono);
+  font-size: 0.625rem;
+  line-height: 1;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  opacity: 0;
+  transform: translateY(3px);
+  transition:
+    opacity var(--dur-s) var(--ease-out),
+    transform var(--dur-s) var(--ease-out);
+}
+
+@media (min-width: 1280px) {
+  .chapterLabel {
+    font-size: 0.6875rem;
+    letter-spacing: 0.06em;
+  }
+}
+
+/* Every chapter is named when the index is being used; at rest only the current one is. */
+.chapters:hover .chapterLabel,
+.chapters:focus-within .chapterLabel,
+.chapters a[aria-current] .chapterLabel {
+  opacity: 1;
+  transform: none;
+}
+
+.chapters a:hover,
+.chapters a[aria-current] {
+  color: var(--ink);
+}
+
+.chapters a[aria-current] .mark {
+  width: 28px;
+  background: var(--accent);
+}
+
+/* ---------- Mobile bar and sheet ---------- */
+
+.bar,
+.sheet {
+  display: none;
+}
+
+@media (max-width: 1023px) {
+  .chapters {
+    display: none;
+  }
+}
+
+/* Small tablets and phones on their side: the signature, four links and the switch only just fit. */
+@media (min-width: 640px) and (max-width: 767px) {
+  .header {
+    gap: var(--s2);
+  }
+
+  .logo {
+    font-size: 1.75rem;
+  }
+
+  .primary ul {
+    gap: var(--s3);
+  }
+}
+
+@media (max-width: 639px) {
+  .header {
+    position: absolute;
+    gap: var(--s1);
+  }
+
+  .primary {
+    display: none;
+  }
+
+  .bar {
+    position: fixed;
+    inset: auto 0 0 0;
+    z-index: 50;
+    display: flex;
+    align-items: stretch;
+    height: calc(56px + env(safe-area-inset-bottom));
+    padding-bottom: env(safe-area-inset-bottom);
+    background: var(--surface);
+    border-top: 1px solid var(--rule);
+    font-size: var(--t-small);
+  }
+
+  .where {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding-inline: var(--margin) var(--s2);
+    text-align: left;
+  }
+
+  .whereNum {
+    font-family: var(--font-mono);
+    font-size: var(--t-meta);
+    letter-spacing: 0.08em;
+    color: var(--accent);
+    min-width: 2.2em;
+  }
+
+  .whereTitle {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .caret {
+    width: 7px;
+    height: 7px;
+    margin-left: 2px;
+    border-top: 1.5px solid var(--muted);
+    border-left: 1.5px solid var(--muted);
+    transform: translateY(2px) rotate(45deg);
+    flex: none;
+  }
+
+  .barContact {
+    display: flex;
+    align-items: center;
+    padding-inline: var(--s3) var(--margin);
+    border-left: 1px solid var(--rule);
+    font-weight: 500;
+  }
+
+  .sheet {
+    display: block;
+    width: 100%;
+    max-width: none;
+    max-height: 85svh;
+    margin: auto 0 0;
+    padding: 0;
+    border: 0;
+    border-top: 1px solid var(--rule);
+    background: var(--surface);
+    color: var(--ink);
+    translate: 0 100%;
+    transition:
+      translate var(--dur-m) var(--ease-out),
+      overlay var(--dur-m) allow-discrete,
+      display var(--dur-m) allow-discrete;
+  }
+
+  .sheet:not([open]) {
+    display: none;
+  }
+
+  .sheet[open] {
+    translate: 0 0;
+  }
+
+  @starting-style {
+    .sheet[open] {
+      translate: 0 100%;
+    }
+  }
+
+  .sheet::backdrop {
+    background: rgb(0 0 0 / 0.45);
+  }
+
+  .sheetInner {
+    padding: var(--s2) var(--margin) calc(var(--s2) + env(safe-area-inset-bottom));
+  }
+
+  .sheetLink {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    min-height: 60px;
+    padding-block: 14px;
+    border-bottom: 1px solid var(--rule);
+    font-family: var(--font-display);
+    font-size: 1.75rem;
+    line-height: 1.1;
+  }
+
+  .sheetLink[aria-current] {
+    color: var(--accent);
+  }
+
+  .sheetFoot {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding-top: var(--s1);
+  }
+
+  .close {
+    min-height: 44px;
+    padding-inline: var(--s2);
+    margin-right: calc(var(--s2) * -1);
+    font-size: var(--t-small);
+    color: var(--muted);
+  }
+}

@@ -1,0 +1,230 @@
+.demo {
+  display: grid;
+  gap: var(--s2);
+  width: 100%;
+  max-width: 360px;
+}
+
+.phone {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  height: min(600px, 74svh);
+  border: 1px solid var(--ink);
+  border-radius: 4px;
+  background: var(--bg);
+  overflow: hidden;
+}
+
+.bar {
+  padding: 12px var(--s2);
+  border-bottom: 1px solid var(--rule);
+  color: var(--ink);
+}
+
+.log {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--s2);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.item {
+  max-width: 84%;
+  display: grid;
+  gap: 4px;
+  touch-action: pan-y;
+  user-select: none;
+  transition: transform var(--dur-m) var(--ease-out);
+  animation: land var(--dur-m) var(--ease-out) both;
+}
+
+@keyframes land {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+.item[data-from="me"] {
+  align-self: flex-end;
+  justify-items: end;
+}
+
+.bubble {
+  padding: 10px 14px;
+  border-radius: 4px;
+  background: var(--surface);
+  font-size: var(--t-small);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  transition:
+    opacity var(--dur-m) var(--ease-out),
+    box-shadow var(--dur-s) var(--ease-out);
+}
+
+.item[data-from="me"] .bubble {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+/* Pending: on screen already, but visibly not yet confirmed. */
+.bubble[data-status="pending"] {
+  opacity: 0.55;
+}
+
+.item[data-armed="true"] .bubble {
+  box-shadow: -3px 0 0 var(--accent);
+}
+
+.quote {
+  display: block;
+  margin-bottom: 6px;
+  padding-left: 8px;
+  border-left: 2px solid currentColor;
+  font-size: var(--t-meta);
+  line-height: 1.4;
+  opacity: 0.8;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.under {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  font-size: 0.6875rem;
+  min-height: 24px;
+}
+
+.reply {
+  min-height: 24px;
+  padding-inline: 2px;
+  color: var(--muted);
+  text-transform: inherit;
+  letter-spacing: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  transition: color var(--dur-s) var(--ease-out);
+}
+
+.reply:hover {
+  color: var(--accent);
+}
+
+.waiting {
+  align-self: flex-end;
+  max-width: 80%;
+  text-align: right;
+}
+
+.composer {
+  border-top: 1px solid var(--rule);
+  padding: 12px;
+  display: grid;
+  gap: var(--s1);
+}
+
+.replying {
+  display: flex;
+  align-items: center;
+  gap: var(--s1);
+  color: var(--muted);
+}
+
+.replying .quote {
+  flex: 1;
+  margin: 0;
+}
+
+.cancel {
+  width: 32px;
+  height: 32px;
+  font-size: 1.125rem;
+  line-height: 1;
+  flex: none;
+}
+
+.row {
+  display: flex;
+  gap: var(--s1);
+}
+
+.input {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  padding-inline: 12px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: var(--ink);
+  font: inherit;
+  font-size: 1rem; /* 16px keeps iOS from zooming on focus */
+}
+
+.input::placeholder {
+  color: var(--muted);
+}
+
+.input:focus-visible {
+  outline-offset: 0;
+  border-color: var(--accent);
+}
+
+.send {
+  height: 44px;
+  padding-inline: var(--s2);
+  border-radius: var(--radius);
+  background: var(--ink);
+  color: var(--bg);
+  font-size: var(--t-small);
+  transition: opacity var(--dur-s) var(--ease-out);
+}
+
+.send:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  width: max-content;
+  font-size: var(--t-small);
+}
+
+.switch {
+  position: relative;
+  width: 34px;
+  height: 18px;
+  border: 1.5px solid var(--ink);
+  border-radius: 9px;
+  transition: background-color var(--dur-s) var(--ease-out);
+}
+
+.switch::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--ink);
+  transition: transform var(--dur-s) var(--ease-out);
+}
+
+.toggle[aria-pressed="true"] .switch {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.toggle[aria-pressed="true"] .switch::after {
+  transform: translateX(16px);
+  background: var(--on-accent);
+}

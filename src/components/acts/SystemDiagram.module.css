@@ -1,0 +1,197 @@
+.system {
+  row-gap: var(--s4);
+  align-items: center;
+}
+
+.system > * {
+  grid-column: 1 / -1;
+}
+
+.stage {
+  aspect-ratio: 4 / 5;
+  max-height: 80svh;
+  justify-self: center;
+  width: 100%;
+}
+
+.stage[data-3d] {
+  cursor: grab;
+}
+
+.flat {
+  width: 100%;
+  height: 100%;
+}
+
+.plate {
+  cursor: pointer;
+}
+
+/* Plates are see-through, so the links behind and between them stay readable. */
+.plate path {
+  fill: color-mix(in srgb, var(--surface) 55%, transparent);
+  stroke: var(--rule);
+  stroke-width: 1;
+  stroke-linejoin: round;
+  transition:
+    fill var(--dur-m) var(--ease-out),
+    stroke var(--dur-m) var(--ease-out);
+}
+
+.plate[data-on] path {
+  fill: color-mix(in srgb, var(--accent) 9%, var(--surface));
+  stroke: var(--accent);
+}
+
+.plate text {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-anchor: end;
+  fill: var(--muted);
+}
+
+.plate[data-on] text {
+  fill: var(--accent);
+}
+
+.link {
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 0.75;
+  opacity: 0.4;
+  transition:
+    opacity var(--dur-m) var(--ease-out),
+    stroke var(--dur-m) var(--ease-out);
+}
+
+.link[data-on] {
+  stroke: var(--ink);
+  opacity: 0.9;
+}
+
+.route {
+  stroke-width: 1.75px;
+}
+
+.part {
+  fill: var(--bg);
+  stroke: var(--ink);
+  stroke-width: 1.1;
+  transition:
+    fill var(--dur-m) var(--ease-out),
+    stroke var(--dur-m) var(--ease-out);
+}
+
+.part[data-on] {
+  fill: var(--accent);
+  stroke: var(--accent);
+}
+
+.part[data-route] {
+  fill: var(--thread);
+  stroke: var(--thread);
+}
+
+/* Signals: small dots that travel a link. Motion only; they sit still (and unseen) when motion is off. */
+.signal {
+  fill: var(--ink);
+  offset-rotate: 0deg;
+  animation: travel 3s linear infinite;
+}
+
+.request {
+  fill: var(--thread);
+  animation: travel 7s var(--ease-in-out) infinite alternate;
+}
+
+@keyframes travel {
+  from {
+    offset-distance: 0%;
+  }
+  to {
+    offset-distance: 100%;
+  }
+}
+
+/* Off when motion is off, and while the 3D scene has taken this drawing's place. */
+@media (prefers-reduced-motion: reduce) {
+  .signal {
+    display: none;
+  }
+}
+
+:global(.no-motion) .signal,
+:global([data-hidden]) .signal {
+  display: none;
+}
+
+.layers {
+  border-top: 1px solid var(--rule);
+}
+
+.layer {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 2.5rem 1fr;
+  align-items: baseline;
+  padding-block: var(--s2);
+  text-align: left;
+  border-bottom: 1px solid var(--rule);
+  transition: padding-left var(--dur-m) var(--ease-out);
+}
+
+.layer .meta {
+  transition: color var(--dur-s) var(--ease-out);
+}
+
+.layerText {
+  display: grid;
+  gap: 4px;
+}
+
+.layerName {
+  font-weight: 500;
+}
+
+.layerBody {
+  color: var(--muted);
+  font-size: var(--t-small);
+  line-height: 1.55;
+  max-width: 52ch;
+}
+
+.layer:hover,
+.layer[aria-pressed="true"] {
+  padding-left: 4px;
+}
+
+.layer[aria-pressed="true"] .meta,
+.layer[aria-pressed="true"] .layerName {
+  color: var(--accent);
+}
+
+@media (min-width: 640px) {
+  .stage {
+    grid-column: 1 / span 6;
+  }
+
+  .layers {
+    grid-column: 7 / -1;
+  }
+
+  .caption {
+    grid-column: 7 / -1;
+  }
+}
+
+@media (min-width: 1024px) {
+  .stage {
+    grid-column: 2 / span 5;
+  }
+
+  .layers,
+  .caption {
+    grid-column: 8 / -1;
+  }
+}

@@ -1,0 +1,314 @@
+# Test report
+
+Measured on 7 December 2026 against the production build (`npm run build`, then `next start`) on a local machine. Nothing here is estimated. Where something was not tested, it says so.
+
+Environment: Next.js 16.5.0, React 19.3.1, Node 26.13, Google Chrome 158, Playwright WebKit 27.2 (Safari's engine), Lighthouse 13.7, macOS.
+
+## Build
+
+`npm run build` completes with no errors and no warnings (the full output was read, not filtered). `tsc --noEmit` and `eslint` are clean.
+
+| Route | Rendering |
+|---|---|
+| `/` | Static |
+| `/work/student-experience`, `/work/driver-identity-verification`, `/work/alumni-connect`, `/work/remote-vehicle-inspection` | Static (prerendered) |
+| `/sitemap.xml`, `/robots.txt`, `/icon.svg`, 404 page | Static |
+| `/opengraph-image`, `/work/[slug]/opengraph-image` | Rendered on request |
+| Proxy | Runs on `/work/...` only |
+
+## Lighthouse
+
+Mobile emulation (Lighthouse defaults: slow 4G, 4x CPU slowdown), one run per route, light theme.
+
+| Route | Performance | Accessibility | Best practices | SEO | LCP | CLS | TBT |
+|---|---|---|---|---|---|---|---|
+| `/` | 100 | 100 | 100 | 100 | 1.1 s | 0 | 20 ms |
+| `/work/student-experience` | 100 | 100 | 100 | 100 | 0.9 s | 0 | 10 ms |
+| `/work/driver-identity-verification` | 100 | 100 | 100 | 100 | 0.9 s | 0 | 10 ms |
+| `/work/alumni-connect` | 100 | 100 | 100 | 100 | 0.9 s | 0 | 10 ms |
+| `/work/remote-vehicle-inspection` | 100 | 100 | 100 | 100 | 0.9 s | 0 | 10 ms |
+| `/` (desktop preset) | 100 | 100 | 100 | 100 | 0.3 s | 0 | 80 ms |
+
+Targets were 95 or higher, CLS under 0.05 and LCP under 2.5 s. All met.
+
+All five routes were measured again after iteration 3, on the build with the written-name opening, the portrait and the new Act IV drawings; the table shows the first run of each. The home page was then run twice more on mobile (total blocking time 10 and 20 ms, score 100) and three times more on desktop (0 ms each time, score 100). The first desktop run had one 150 ms main-thread task in the framework's script while the page became interactive; the three later runs had none over 59 ms. I did not find what made the first run different.
+
+Which build: the table's runs were made before three small changes (the opening now ends at once if the page is found scrolled; the scroll cue is hidden on screens under 620 px tall; one attribute for the tests). The last mobile run and the last desktop run above were made after those three, with the same scores. (The opening was changed again after that; see the next two tables for the build that ships.) The case studies were not run again after those changes; none of the three touches them.
+
+**The opening and these numbers.** Lighthouse loads the home page the way a visitor does, so the opening plays during the test. The page underneath is painted from the first frame and the opening is a layer over it, which is why LCP did not move (1.1 s on mobile, the same as before the opening existed).
+
+**After the opening was changed to pen strokes**, the home page was measured again on that build: seven runs on mobile and two on desktop.
+
+| Home page | Runs | Performance | LCP | CLS | TBT |
+|---|---|---|---|---|---|
+| Mobile | 6 of 7 | 100 | 1.1 s | 0 | 10 ms |
+| Mobile | 1 of 7 (the first) | **75** | 1.1 s | 0 | **1,340 ms** |
+| Desktop | 2 of 2 | 100 | 0.3 s | 0 | 0 ms |
+
+The one bad run had a single long task in the framework's script as the page became interactive (1.4 s as Lighthouse scales it for a slow phone, so roughly 350 ms on this machine). It was the first run, started straight after the WebKit test suite finished. I could not make it happen again: the six runs after it were clean, and forty direct loads of the home page with the opening playing (twenty at phone width, twenty at 1440 px) had no main-thread task over 58 ms. A similar unexplained stall showed once on desktop before this change (above), so I do not think the pen strokes cause it, but I have not found what does. Accessibility, best practices and SEO were 100 in all nine runs. The case studies were not run again; the change does not touch them.
+
+**On the build that ships** (pen strokes, the pen tip sized in screen pixels, and the 3D set-up moved to after the opening; see "The opening's own smoothness" below), the home page was run three more times on mobile and once on desktop: 100 in every category each time. Mobile LCP 1.1 s, CLS 0, TBT 30, 10 and 10 ms. Desktop LCP 0.3 s, CLS 0, TBT 0 ms. The case studies were not run again.
+
+The largest element Lighthouse now reports is the sentence under the headline, painted beneath the cover. The traced strokes add to the home page's HTML: it is 103 KB, 24.7 KB as transferred (86 KB and 21.0 KB before the strokes). JavaScript for the home page on a phone is 210 KB (206 before).
+
+**The portrait.** It is served by the framework's image route at the size the screen needs: 29 KB on the emulated phone and 10 KB at the desktop preset's width, from a 468 KB source file. It reserves its space (CLS stayed 0) and is not loaded until it nears the screen.
+
+From iteration 2, still true: each 3D scene draws its first frame in a task of its own, 200 ms after set-up, so it does not lengthen the start-up task.
+
+What these numbers do not cover:
+
+- They are from localhost. A real host adds network latency and may differ.
+- One run each for the case studies, three for the home page on mobile and four on desktop. Scores vary a little between runs.
+- Light theme only. The dark theme's contrast is covered by the contrast check below, not by Lighthouse.
+- The home page scored 89 for performance in an earlier build, because of one 459 ms task while the page became interactive. The cause was about sixty scroll-reveal components each starting their own observer. They were replaced with plain markup, CSS transitions and one observer. The table shows the result after that change.
+
+## JavaScript weight
+
+| What | Size |
+|---|---|
+| JavaScript transferred for the home page on a phone (Lighthouse) | 206 KB |
+| JavaScript transferred for a case study on a phone (Lighthouse) | 217 KB |
+| Fonts, five files (the script face for the signature is 28 KB of this) | 110 KB |
+| Extra JavaScript on desktop only (3D and smooth scrolling): desktop home total 466 KB, less the 206 KB above | about 260 KB |
+| of which the main 3D file (three.js, React Three Fiber, drei) | 241 KB gzip (199 KB with Brotli), 923 KB uncompressed |
+
+**The 3D code is over the 200 KB gzip budget, by about 40 KB for the main file.** The brief allowed this with a justification:
+
+- Most of the file is three.js itself. My estimate, not a measurement, is about 185 KB gzip for three.js and about 55 KB for React Three Fiber, its reconciler and the two drei helpers used (`Line`, `OrbitControls`). Only the 241 KB total was measured.
+- Getting under 200 KB would mean dropping React Three Fiber and writing the scenes in plain three.js. The brief asked for React Three Fiber and drei.
+- None of it is on the critical path. It is downloaded only on screens 640 px and wider, after the page has loaded and gone idle, and never with reduced motion, on low-power devices or without WebGL. The 2D drawing is already on screen while it loads. (Until iteration 1 it was fetched when a scene neared the viewport. That caused the one measurable scroll stutter on the site; see "Scroll smoothness".)
+- Phones never download it. This is checked by `npm run qa`.
+- With Brotli, which most hosts serve, the main file is 199 KB.
+
+## The opening's own smoothness
+
+The scroll runs below switch the opening off, so it was measured by itself: a scratch probe records the gap between every frame from the first one until 1.5 s after the opening ends, and every main-thread task over 50 ms, in a real Chrome window on the production build that ships (dark theme, device pixel ratio 2). "Late" means a gap over 1.5 times the display's normal one.
+
+The first six runs were on battery at 50%. One ran at 120 Hz and five at 75 Hz (13.3 ms a frame); I did not establish why the window ran slower in those five. Three more runs, plugged in, were all at 120 Hz.
+
+| Run | Writing the name (from 0.3 s) | The move to the header | First 1.5 s afterwards |
+|---|---|---|---|
+| 1440 x 900, 120 Hz, four runs | 330 to 335 frames, 0 late, longest 9.4 ms | 108 frames each, 0 late, longest 9.4 ms | 2 or 3 late, longest 58 to 125 ms |
+| 1440 x 900, 75 Hz, two runs | 207 / 205 frames, 0 late, longest 14.4 ms | 67 / 67 frames, 0 late, longest 14.3 ms | 1 late each, 53 and 67 ms |
+| 390 x 844, 75 Hz | 206 frames, 0 late, longest 14.4 ms | 67 frames, 0 late, longest 14.4 ms | 0 late |
+| 1440 x 900, 75 Hz, processor slowed 4x, two runs | 210 / 208 frames, 0 late, longest 14.4 ms | 67 / 67 frames, 0 late, longest 14.3 ms | 2 late each, 121 and 106 ms |
+
+What was found and changed:
+
+- **The 3D set-up was stalling the pen.** On desktop, loading the 3D library and creating its canvas is one main-thread task of 55 to 115 ms. It used to start when the page went idle, which put it about half a second into the writing: one visible hitch of 66 to 84 ms in every desktop run. The pen is drawn on the main thread, so it stops when that thread does.
+- Moving the set-up to the moment the name is fully written only moved the hitch: the library arrives about 0.4 s later, which is the start of the move to the header (58 to 75 ms late there, 1 or 2 frames, every run).
+- **It now waits until the opening has completely ended.** Writing and the move had no late frame in any of the nine runs above. The task still happens, about 0.4 s after the opening ends, while the headline is rising. Those rises are transforms the browser runs off the main thread, so they do not stop; what can show is one late step in the unscrambling word. This is where the same task fell before the opening existed.
+- **What the swap looks like now that it is in view.** Frames were taken every 150 to 300 ms from 3.7 to 6.0 s at 1440 px, in both themes, and looked at. The drawn knot is on screen from the moment the cover lifts; the canvases exist at about 4.35 s; the 3D knot cross-fades in between about 4.5 and 4.8 s. The two are the same shape in the same place, so what shows is the line dimming slightly for about a quarter of a second, then the knot beginning its slow drift. Not a jump.
+- **Scrolling straight through the opening** (wheel from 1.0 s, for about 6 s, five runs, 120 Hz): the opening ends on the first wheel event. The canvases are created 0.1 and 0.4 s later with no task over 50 ms, and the 3D scenes' first drawing waits: its task (56 to 74 ms; 118 ms with the processor slowed 4x) came 0.9 to 1.0 s after the last wheel event, as the glide came to rest. Over the whole scroll, 3 frames were late in each of the two runs where that was counted (about 920 frames), the longest being that task. I did not test short, stop-and-start scrolling, where it could land between two scrolls. A visitor who scrolls in the first second of a load could meet the same task before the opening existed.
+- **The first 300 ms of a load** have 0 to 4 late frames (17 to 59 ms; 68 to 94 ms with the processor slowed) while the page's own script starts. The first stroke begins at 200 ms, so the very start of the capital S can be drawn in a jump. Not changed.
+- The pen tip was 1 px across on a phone, because it was sized with the name. It now has a size in screen pixels: 5 px at 390 px wide, 6.8 px at 1440 px, in Chrome and WebKit.
+
+Not measured: WebKit (the probe is Chrome only), and any real phone.
+
+## Scroll smoothness
+
+Measured with `npm run perf:scroll`: real wheel events through the smooth scroller, top to bottom, at 1440 x 900 with a device pixel ratio of 2, in Chrome, on the production build. The opening is switched off for these runs (`window.__noIntro`), so they measure the page and not the layer over it. The iteration 3 runs were made on battery at 68 to 80%, not plugged in; the frame rate was not capped (see "Battery matters" below). A frame is "dropped" if the gap to the next one is more than 1.5 times the display's normal gap. A main-thread task longer than one frame (16.7 ms at 60 Hz, 8.3 ms at 120 Hz) makes a frame late.
+
+### At 120 Hz
+
+Run in a visible Chrome window (`HEADED=1`) on this MacBook's built-in ProMotion display. The probe confirmed the rate from the frames themselves: median gap 8.3 ms.
+
+| Page | Frames | Dropped (gap over 12.5 ms) | Longest frame gap | Main-thread tasks over 8.3 ms | Longest task |
+|---|---|---|---|---|---|
+| `/` (dark), four runs | 1,552 / 1,563 / 1,572 / 1,628 | 0 / 0 / 0 / 0 | 9.5 ms | 0 | 6.6 ms |
+| `/` (dark), a fifth run on the build that ships (after the 3D set-up was moved) | 1,812 | 0 | 10.4 ms | 0 | 7.5 ms |
+| `/` (light), two runs | 1,563 / 1,578 | 0 / 0 | 9.4 ms | 0 | 4.9 ms |
+| `/work/student-experience` | 784 | 0 | 9.4 ms | 0 | 4.5 ms |
+| `/work/driver-identity-verification` | 801 | 0 | 9.3 ms | 0 | 3.4 ms |
+
+All of these are from iteration 3, after the Act IV illustration was rebuilt. That illustration now moves all the time it is on screen (signals travelling its links), so it renders every frame while in view, which the earlier one did not. It made no measurable difference: in all six home-page runs no main-thread task went over the 8.3 ms budget and no frame was dropped. Every run except the last dark one was made on the build before the three small changes listed under "Lighthouse".
+
+Not run again in iteration 3: `/work/alumni-connect` and `/work/remote-vehicle-inspection`. Nothing on those pages changed except the fix for where a page opens. Their iteration 2 results were 0 dropped frames, longest task 3.2 and 2.8 ms.
+
+For the record, iteration 2's imperfect runs (eleven on the home page, seven on the driver case study) were: two home runs with one task of 11 to 13 ms (frame 2 to 3 ms late, not dropped); one home run with a single 16.7 ms gap that may have been the probe; one driver run with an unexplained 100 ms stall and no long task. None of these recurred in the eight iteration 3 runs.
+
+### At 60 Hz
+
+Headless Chrome, which always renders at 60.
+
+| Page | Frames | Dropped, normal speed | Dropped, CPU slowed 4x | Main-thread tasks over 16.7 ms |
+|---|---|---|---|---|
+| `/` (dark), iteration 3 | 1,926 | 0 | 0 | 0 (longest 8.0 ms; 8.3 ms with the slowdown) |
+| `/work/student-experience`, iteration 2 | 786 | 0 | not run | 0 |
+| `/work/driver-identity-verification`, iteration 2 | 808 | 0 | 0 | 0 |
+| `/work/alumni-connect`, iteration 2 | 515 | 0 | not run | 0 |
+| `/work/remote-vehicle-inspection`, iteration 2 | 619 | 0 | not run | 0 |
+
+Only the home page was run again at 60 Hz in iteration 3, because it is the only page whose drawing changed.
+
+### What was found and changed for 120 Hz (iteration 2)
+
+- **Before:** no dropped frames at 60 Hz, but the home page had main-thread tasks of 16 to 24 ms while scrolling. At 60 Hz those fit in a frame. At 120 Hz each would have cost one or two.
+- **Cause:** a 3D scene that is off screen does not render, so its shaders were compiled on the frame it scrolled into view (19 ms measured for the layered model in Act IV).
+- **Change:** each off-screen scene now draws one frame shortly after it is set up, while the page is idle, so that work is done before the reader gets there (`src/components/three/useFirstFrame.ts`). The 19 ms task is gone from every run since.
+- **Checked, no change needed:** the smooth scroller (Lenis) eases by elapsed time, not by frame count, so the glide lasts the same at 60 and 120 Hz (read in its source: `damp(value, target, lerp * 60, deltaTime)`). The opening line's turn and colour easing also use elapsed time.
+- **Not frame-rate independent:** dragging a 3D model to turn it. The library's drag damping is applied per frame, so the model settles about twice as fast at 120 Hz. This is the drag gesture only and does not affect scrolling. Left as it is.
+- **Two things in the probe itself, fixed so they are not counted against the site:** the first injected input event stalls one frame for about 16 ms even on an empty page (confirmed with an empty-page control), and reading the results back caused a 9 to 15 ms task after the scroll had ended.
+
+### What was found and changed in iteration 1
+
+- **Before:** the home page already dropped no frames. Student Experience dropped 2 or 3 under the 4x slowdown, with one pause of about 100 ms. The trace showed two causes, both from 3D: the 3D library being evaluated mid-scroll (102 ms at 4x), and each canvas being created as its section approached (37 to 70 ms at 4x, so roughly 9 to 18 ms at normal speed).
+- **Change:** each 3D scene is now set up while the page is idle after load, then waits without rendering until it is on screen. After it, no page drops a frame at 4x.
+- **Also changed, not measurable here:** the paper grain was a full-screen layer with `mix-blend-mode`. It is now plain low-opacity black with no blend mode, which looks the same and needs no blending pass. The glide of the smooth scroll was lengthened slightly (`lerp` 0.1 to 0.085).
+
+Limits of this measurement:
+
+- One Apple-silicon Mac, Chrome only. 120 Hz was not measured in Safari, on an iPad or phone with a high-refresh screen, on an external high-refresh monitor, or on a slower GPU. Phones held upright do not load the 3D scenes or the smooth scroller at all; they scroll natively.
+- The wheel events are synthetic and evenly spaced. A trackpad's inertia was not reproduced.
+- A visible window is affected by whatever else the machine is doing; headless runs are not, but cannot go above 60 Hz.
+- `next dev` is slower than the production build, and loads the 3D code unminified. Judge smoothness on `npm run build && npm run start`.
+- **Battery matters.** During iteration 1, with the laptop on battery at about 20%, the same probe showed every page at a steady 30 frames a second (33.3 ms gaps), including pages with no 3D and a completely empty page. So that is the browser or the machine saving power, not the site. I did not pin down which: Chrome's Energy Saver switches on at 20% and is the likely cause, but turning that feature off by flag did not change the result. On a low battery the site will look less smooth than these numbers say.
+
+## Contrast (WCAG 2.2 AA)
+
+`npm run check:contrast` computes these from the design tokens. Minimum is 4.5:1 for text and 3:1 for graphics. All 22 pairs pass.
+
+| Pair | Use | Light | Dark |
+|---|---|---|---|
+| ink on background | body text | 15.13 | 16.16 |
+| ink on surface | text on surface | 13.95 | 15.20 |
+| ink on raised | text on raised surface | 12.71 | 14.06 |
+| muted on background | secondary text | 5.94 | 7.58 |
+| muted on surface | secondary text | 5.48 | 7.13 |
+| muted on raised | secondary text | 4.99 | 6.59 |
+| accent on background | links, proof marks, focus ring | 6.91 | 7.81 |
+| accent on surface | links | 6.37 | 7.35 |
+| accent on raised | links | 5.80 | 6.79 |
+| on-accent on accent | text on an accent fill | 7.86 | 7.81 |
+| thread on background | the line (graphic, 3:1) | 15.13 | 7.81 |
+
+Light: background `#F4F0E7`, surface `#ECE7DB`, raised `#E3DDCF`, ink `#1C1B19`, muted `#5F5B53`, accent `#2242C7`.
+Dark: background `#0C0D10`, surface `#131519`, raised `#1A1D22`, ink `#ECEAE5`, muted `#9EA2A9`, accent `#7AA2FF`.
+
+## Automated checks
+
+`npm run qa` drives a browser through the production build.
+
+| Browser | Result |
+|---|---|
+| Chrome 158 | **85 of 85 pass** |
+| WebKit 27.2 (Safari's engine, run with `BROWSER=webkit`) | **85 of 85 pass** |
+| Firefox | **Not tested.** Playwright's Firefox build would not start on this machine. |
+
+Both runs are on the build that ships (run again after the last change to the opening). Nine checks are new in iteration 3 (the opening, the headline, the Act IV drawing, and where a page opens). The script turns the opening off for every other check, because it covers the home page for about three seconds.
+
+Found while adding them:
+
+- The fault Syed reported, a case study opening part-way down, was reproduced: clicking a link while the page was still gliding from a scroll opened the next page at its bottom (scroll position 2,933). The smooth scroller was carrying its glide across the navigation. It is now reset and held for 450 ms when the page changes. If the reader keeps turning the wheel for longer than that after clicking, the new page scrolls, as it should.
+- Reloading the home page while scrolled part-way down put the opening over the restored page for about three seconds, then cut to it. The opening now ends as soon as the page is found scrolled. A check was added.
+- On a screen 1024 x 600, the three-line headline left the "Begin" cue touching the line of facts above it. The cue is now hidden on screens under 620 px tall; the line beside it still leads on.
+- On the development server only, some case-study pages logged a hydration warning: the reveal observer had marked an element as "in view" before React reached it. It was harmless (the attribute is kept) and never appeared in production, but the element now tells React to expect it.
+
+Three faults were found by a review after the first passing run of iteration 2, and fixed. None was caught by the checks as they stood, so a check was added or widened for the first two:
+
+- Between 640 and about 700 px wide, the larger signature pushed the theme button past the edge of the screen (23 px at 640). The header is tighter in that band now.
+- With reduced motion, the scroll cue was invisible: its fade is tied to a scroll distance that has no length there.
+- On a touch screen the theme button's tooltip stayed up after a tap. It now appears on hover only where the pointer can hover, and on keyboard focus.
+
+One difference in WebKit: Safari moves focus to links with Option+Tab, not Tab, unless the reader has changed its keyboard setting. The script uses Option+Tab there. With it, the skip link is the first stop and the focus ring shows.
+
+### Layout matrix (50 checks)
+
+Each cell: the page returns 200, has exactly one `h1`, has no horizontal overflow after scrolling its full length, applies the right theme, and logs no console or page errors.
+
+| Route | 360 | 390 | 768 | 1280 | 1440 |
+|---|---|---|---|---|---|
+| `/` | light, dark | light, dark | light, dark | light, dark | light, dark |
+| `/work/student-experience` | light, dark | light, dark | light, dark | light, dark | light, dark |
+| `/work/driver-identity-verification` | light, dark | light, dark | light, dark | light, dark | light, dark |
+| `/work/alumni-connect` | light, dark | light, dark | light, dark | light, dark | light, dark |
+| `/work/remote-vehicle-inspection` | light, dark | light, dark | light, dark | light, dark | light, dark |
+
+All 50 pass in both browsers. Outside the script, the five routes were also checked for horizontal overflow at 320, 1024 and 1920 px (light theme) before iteration 2: none. After iteration 2 the home page was checked again at 320, 360, 375, 390, 768, 1024, 1280, 1366, 1440 and 1920 px wide, including short screens (320 x 568, 1280 x 640): no overflow, and the headline, sentence, scroll cue and line do not touch each other.
+
+After iteration 3 (three-line headline) the first screen was measured at thirteen sizes with the opening off, before the last changes: no overflow at any. After them it was measured again at 1024 x 600, 1024 x 768, 1280 x 640 and 1366 x 768. At 1280 x 640 the cue starts 13 px below the facts line; at 1024 x 600 it is hidden (see above); at the other two there is over 20 px between them. The closing curve and the footer were looked at at 360, 390 and 1440 px on the development server and at 768 and 1024 px on the production build (before the last three changes, none of which touches the footer): the curve no longer crosses the footer's text on phones (it did at first, and now ends higher there). The first attempt did overflow by 6 px at 320 (the larger signature beside the theme button); the header gap was reduced there.
+
+### Behaviour (35 checks)
+
+| Check | Result |
+|---|---|
+| Every route has a unique title, canonical URL, description, share image and JSON-LD | Pass |
+| 46 internal links and anchors resolve | Pass |
+| Unknown URLs return 404 on the first visit, with the 404 page in the HTML itself (`/nowhere`, `/work/not-a-case-study`) | Pass |
+| `sitemap.xml`, `robots.txt`, the icon and both share-image routes are served (5 checks) | Pass |
+| An unknown case-study address has no share image (404) | Pass |
+| Theme switch works and persists across a reload | Pass |
+| The theme button is named for the theme it leads to ("Switch to dark theme" in light, "Switch to light theme" in dark) | Pass |
+| The header fits from 640 to 768 px wide: the theme button stays inside the page margin (checked at 640, 667, 700 and 768) | Pass |
+| The opening shows the name once (the signature); the page heading still contains it for screen readers; the chapter marks are named Story, Person, Work, Beneath, Next with the current one marked; the scroll cue links to the next act | Pass |
+| Smooth scrolling is active on desktop | Pass |
+| A header link scrolls to its chapter and marks it current | Pass |
+| Contact is one action away from inside a case study | Pass |
+| Opening a case study lands at the top; Back returns to the same scroll position | Pass |
+| A link clicked while the page is still gliding opens the next case study at the top and it stays there (scroll position read eight times over 1.2 s: all 0) | Pass |
+| The opening, at 1440 px dark and 390 px light: the name is written with the signature hidden; every one of the 36 strokes has been drawn before it moves; the move starts no earlier than 2.5 s in (on the build that ships: 3.07 to 3.10 s in both browsers); it lands on the signature within 1 px, and the first and last letter of each written word sit on the signature's own letters (0 px off in Chrome, at most 0.9 px in WebKit); afterwards the cover is gone and exactly one name is visible; no 3D canvas exists until the opening has ended, and on desktop one follows within 4 s (2 checks) | Pass |
+| The opening ends at once on a key press, and the 3D scenes are then set up | Pass |
+| No opening with reduced motion, on a link into the middle of the page (`/#work`), or on a case study | Pass |
+| No opening over a home page reloaded part-way down (the page is back at its place, about 3,000 px down, with the cover gone, one second after the reload) | Pass |
+| No opening when returning to the home page from a case study by the header's signature | Pass |
+| The headline's key word shows more than one arrangement of letters in its first 1.8 s and ends as "Figuring"; with reduced motion it only ever reads "Figuring" | Pass |
+| Act IV at 390 px: eleven dots travel their paths and none is parked at its drawing's corner (which is where a browser without `offset-path` would leave them); choosing "Backend" lights its seven parts where "Interface" lit four; with reduced motion there are no dots | Pass |
+| Skip link is the first tab stop, moves focus into the content, and the focus ring is visible | Pass |
+| Mobile sheet opens, every target is at least 44 px, it navigates and closes | Pass |
+| A 3D scene is set up on desktop | Pass |
+| No 3D on phones: no canvas, no 3D files requested | Pass |
+| Pipeline diagram steps through to the API fallback; an unknown face is not matched | Pass |
+| Chat sketch: a message shows as pending at once, then settles, then a reply arrives | Pass |
+| Inspection sketch: a capture uploads and the flow advances | Pass |
+
+## Reduced motion
+
+With the system "reduce motion" setting on (checked by the script, and by eye):
+
+- No 3D canvas is created and no 3D code is downloaded.
+- Smooth scrolling is off.
+- The opening is one screen tall instead of a pinned scroll.
+- The line is fully drawn. No element is clipped or dimmed waiting for an animation, the headline included. The scroll cue is visible and its line is still.
+- The opening does not play, and the key word in the headline does not unscramble (iteration 3).
+- The travelling dots in the Act IV drawings are hidden. The drawings are complete without them.
+- The route cross-fade has a duration of 0 (measured: 420 ms normally, 0 ms reduced).
+
+## Without JavaScript
+
+Checked in Chrome with JavaScript disabled, at 1440 and 390 px, on the home page and one case study: all text is visible, the line is fully drawn, the opening is one screen tall, and nothing is clipped or left transparent. The interactive sketches (pipeline, chat, inspection) show their first state and do not respond. Rechecked after iteration 1 on the home page and Student Experience, with the same result; on Student Experience the dot field is drawn by script, so without JavaScript its space is empty under the "61,000" figure. The theme switch does nothing (see known issue 5). After iteration 2 the home page was checked again at 1440 and 390 px: the signature, headline, scroll cue (a plain link) and chapter names are all visible, the opening is one screen tall, and there is no overflow. The theme button is shown but does nothing without script, as before. After iteration 3, checked again at 1440 and 390 px: there is no opening (it is started by script), and the signature and the three-line headline are visible at once with nothing clipped.
+
+## The 3D and motion switches
+
+Run again after iteration 3. Built once with `three: false` and `motion: false` in `src/config.ts` and checked on a 1440 px desktop: no canvas, the 3D file is never requested (15 script files instead of 21), smooth scrolling is off, the opening is one screen tall, nothing is hidden or clipped, the scroll cue's line is still, the signature appears without its writing-in animation, the opening does not play, the headline is still and reads "Figuring" from the start, no dot travels in the Act IV drawings, and the route cross-fade has a duration of 0. The switches were then set back to `true`.
+
+## Not tested
+
+- **Firefox and Edge.** Firefox could not be run here. The newest CSS in use is `@property`, `@starting-style` and view transitions. Where a browser lacks one, the effect should be a missing transition, not a broken page, but that is not confirmed for Firefox.
+- **Safari itself.** WebKit 27.2 was driven by Playwright on macOS and passes everything. That is Safari's engine, not the Safari app, and not iOS.
+- **120 Hz outside Chrome on this Mac.** See the limits under "Scroll smoothness".
+- **Real phones and tablets.** Phone and tablet widths were emulated in Chrome with touch enabled.
+- **Screen readers.** Landmarks, headings, labels and live regions are in place and Lighthouse's accessibility audit passes. No VoiceOver, NVDA or TalkBack session was run. In particular, the theme button's name and the name inside the page heading were checked through the browser's accessibility tree, not by listening to them.
+- **Low-power detection.** The rule that skips 3D on low-power devices was not exercised on such a device.
+- **A deployed host.** All numbers are from localhost.
+
+## Known issues
+
+1. **Contact details are placeholders.** There is no working way to reach Syed until `src/content/site.ts` is filled in. See `docs/PLACEHOLDERS.md`.
+2. **The site URL defaults to localhost.** Canonical URLs, the sitemap and share images are wrong until `NEXT_PUBLIC_SITE_URL` is set.
+3. **3D bundle over budget**, as described above.
+4. **No loading screen.** The brief listed loading states. Every page is prerendered, so there is nothing to wait for, and a route-level loading file made unknown URLs flash "One moment." before the 404. It was removed. The 3D scenes have their own loading state: the 2D drawing.
+5. **Without JavaScript, the dark theme is not applied** to readers whose system is set to dark. They get the complete light page. The theme is set by a small script before first paint.
+6. **Share images are rendered on request**, not at build time. The first request for each is slower. A host's cache covers the rest.
+7. **Chrome logs a "preloaded but not used" notice** for a stylesheet on some pages. It comes from the framework's CSS preloading and has no visible effect. It is a notice, not an error.
+8. **The route cross-fade only runs on link clicks.** Back and Forward switch instantly. This is deliberate: it is what keeps the scroll position exact.
+9. **At 120 Hz a frame was occasionally 2 to 3 ms late** on the home page in iteration 2 (two runs of eleven), from one long scroll update or one React re-render. It did not happen in the five home-page runs of iteration 3. See "Scroll smoothness".
+10. **The favicon does not match the new logo.** It is still the drawn "S" from iteration 1, because a script letter is unreadable at 16 px.
+11. **On screens narrower than 640 px there is no "Begin" cue.** The bar at the bottom of the screen names the current act and opens the list of acts.
+12. **Firefox is untested**, as above.
+13. **The opening plays on every full load of the home page**, not once per visitor. It lasts about 3.9 seconds (measured: 3.88 to 3.94 s; it was 3.4 s as a wipe) and any key, click, tap or scroll ends it. It does not play on case studies, on links into the middle of the page, or when moving back to the home page from a case study. Say if you would rather it played once per session.
+14. **If script fails after the opening has started**, the cover lifts by itself after 7 seconds (a CSS fallback). That path was written but not exercised.
+15. **The opening was checked in Chrome and WebKit only**, at 1440 and 390 px, by looking at frames taken every 250 ms and by the checks above. Frames show what is drawn and in what order; how the motion feels at full speed is for Syed to judge. If the script typeface arrives late on a slow connection, the first strokes uncover nothing until it does. Not tried on a throttled network.
+16. **The pen strokes belong to one name in one typeface.** If the name or the script face changes, run `npm run trace:signature` with the site running. Until then the opening falls back to the earlier wipe. That fallback is the old code, kept; it was not run again after this change.
+17. **Safari sets the written name without kerning** (it ignores kerning in SVG text). Each word is therefore placed at its measured position and width, which keeps every letter within 1 px of the signature when the two swap.
+18. **One mobile Lighthouse run of seven scored 75**, from a single stall I could not reproduce. See "Lighthouse". The three runs on the build that ships were all 100.
+19. **On desktop the 3D knot now replaces the drawn one about half a second after the opening ends**, not under the cover as before. It is a quarter-second cross-fade between two knots of the same shape, and one or two frames are late just before it (53 to 125 ms). See "The opening's own smoothness". Phones never load the 3D scenes.

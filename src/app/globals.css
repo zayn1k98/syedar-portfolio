@@ -1,0 +1,358 @@
+/* Colour and motion tokens are injected from src/design/tokens.ts (see layout.tsx).
+   Everything here is theme-agnostic: spacing, type, grid and base elements. */
+
+:root {
+  /* 8px spacing scale */
+  --s1: 8px;
+  --s2: 16px;
+  --s3: 24px;
+  --s4: 32px;
+  --s6: 48px;
+  --s8: 64px;
+  --s12: 96px;
+  --s16: 128px;
+  --s24: 192px;
+
+  /* Fluid type scale */
+  --t-display: clamp(3.5rem, 11.4vw, 12.5rem);
+  --t-h1: clamp(2.75rem, 1.4rem + 5.4vw, 6.5rem);
+  --t-h2: clamp(2.125rem, 1.4rem + 3vw, 4.25rem);
+  --t-h3: clamp(1.5rem, 1.25rem + 1vw, 2.125rem);
+  --t-lede: clamp(1.1875rem, 1.05rem + 0.6vw, 1.5rem);
+  --t-body: clamp(1rem, 0.96rem + 0.18vw, 1.125rem);
+  --t-small: 0.875rem;
+  --t-meta: 0.75rem;
+
+  --font-display: var(--font-instrument-serif), "Iowan Old Style", Georgia, serif;
+  --font-script: var(--font-pinyon), "Edwardian Script ITC", "Snell Roundhand", cursive;
+  --font-body: var(--font-geist-sans), system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, Menlo, monospace;
+
+  /* Grid: 4 columns on mobile, 12 from tablet up */
+  --margin: clamp(20px, 5vw, 96px);
+  --gap: 16px;
+  --cols: 4;
+  --header: 64px;
+  --radius: 2px;
+}
+
+@media (min-width: 640px) {
+  :root {
+    --gap: 24px;
+    --cols: 12;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 100%;
+  line-height: 1.6;
+  -webkit-text-size-adjust: 100%;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  overflow-x: clip;
+}
+
+/* Paper in the light theme: a still grain. The dark theme stays clean. The noise is plain black
+   at low opacity, so it needs no blend mode: a blended layer over the whole page is redrawn
+   against everything beneath it on every scrolled frame, and this is not. */
+html[data-theme="light"] body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  pointer-events: none;
+  opacity: 0.05;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .9 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+body {
+  margin: 0;
+  font-size: var(--t-body);
+  min-height: 100svh;
+}
+
+h1,
+h2,
+h3,
+h4,
+p,
+ul,
+ol,
+dl,
+dd,
+figure,
+blockquote {
+  margin: 0;
+}
+
+ul,
+ol {
+  padding: 0;
+  list-style: none;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-display);
+  font-weight: 400;
+  line-height: 1.02;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+
+p {
+  text-wrap: pretty;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+
+svg {
+  display: block;
+}
+
+::selection {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+:focus-visible {
+  outline: 1.5px solid var(--accent);
+  outline-offset: 4px;
+  border-radius: var(--radius);
+}
+
+[id] {
+  scroll-margin-top: var(--header);
+}
+
+/* ---------- Layout ---------- */
+
+.wrap {
+  padding-inline: var(--margin);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+  column-gap: var(--gap);
+}
+
+/* ---------- Type ---------- */
+
+.meta {
+  font-family: var(--font-mono);
+  font-size: var(--t-meta);
+  line-height: 1.5;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.h2 {
+  font-size: var(--t-h2);
+}
+
+.h3 {
+  font-size: var(--t-h3);
+  line-height: 1.12;
+}
+
+.lede {
+  font-size: var(--t-lede);
+  line-height: 1.45;
+  max-width: 34em;
+}
+
+.prose {
+  max-width: 62ch;
+}
+
+.prose > * + * {
+  margin-top: 1.1em;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+/* Quiet links: the underline draws in on hover. */
+.link {
+  background: linear-gradient(currentColor, currentColor) 0 100% / 0 1px no-repeat;
+  padding-bottom: 2px;
+  transition:
+    background-size var(--dur-m) var(--ease-out),
+    color var(--dur-s) var(--ease-out);
+}
+
+.link:hover,
+.link[aria-current] {
+  background-size: 100% 1px;
+}
+
+/* Links inside running text are always underlined. */
+.textlink {
+  color: var(--accent);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+/* Word-by-word reveal. --p (0..1) is set from scroll; without it every word is fully visible. */
+[data-words] span {
+  opacity: clamp(0.16, calc((var(--p, 1) * (var(--n) + 8) - var(--i)) / 8), 1);
+}
+
+/* In-view reveals (see Reveal.tsx). Hidden only when scripts are running: .js is set in <head>. */
+.js [data-reveal] {
+  transition:
+    opacity var(--dur-l) var(--ease-out),
+    transform var(--dur-l) var(--ease-out);
+  transition-delay: calc(var(--d, 0) * var(--stagger));
+}
+
+.js [data-reveal]:not([data-in]) {
+  opacity: 0;
+  transform: translateY(12px);
+}
+
+.js [data-reveal="draw"]:not([data-in]) {
+  opacity: 1;
+  transform: scaleX(0);
+}
+
+/* Proof marks: anything a reader should not yet take as final. */
+.proof {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: var(--t-meta);
+  line-height: 1.55;
+  letter-spacing: 0.02em;
+  color: var(--accent);
+  max-width: 60ch;
+}
+
+.proof b {
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.skip {
+  position: fixed;
+  top: var(--s1);
+  left: var(--s1);
+  z-index: 200;
+  padding: var(--s1) var(--s2);
+  background: var(--ink);
+  color: var(--bg);
+  font-size: var(--t-small);
+  transform: translateY(-200%);
+}
+
+.skip:focus {
+  transform: none;
+}
+
+/* The Unfolding Line, wherever it appears. */
+.thread {
+  fill: none;
+  stroke: var(--thread);
+  stroke-width: 1.5px;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Route cross-fade (see PageTransition). Opacity only, on the shared tokens. */
+::view-transition-old(*),
+::view-transition-new(*) {
+  animation-duration: var(--dur-m);
+  animation-timing-function: var(--ease-in-out);
+}
+
+/* ---------- Motion off ---------- */
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(*),
+  ::view-transition-new(*),
+  ::view-transition-group(*) {
+    animation-duration: 0s !important;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0s !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .js [data-reveal]:not([data-in]) {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.no-motion [data-reveal]:not([data-in]) {
+  opacity: 1;
+  transform: none;
+}
+
+.no-motion::view-transition-old(*),
+.no-motion::view-transition-new(*),
+.no-motion::view-transition-group(*) {
+  animation-duration: 0s !important;
+}
+
+.no-motion *,
+.no-motion *::before,
+.no-motion *::after {
+  animation-duration: 0.01ms !important;
+  animation-delay: 0s !important;
+  transition-duration: 0.01ms !important;
+  transition-delay: 0s !important;
+}
+
+/* Smooth scrolling (Lenis) needs these two rules; the rest of its stylesheet is unused here. */
+html.lenis,
+html.lenis body {
+  height: auto;
+}
+
+.lenis.lenis-stopped {
+  overflow: clip;
+}

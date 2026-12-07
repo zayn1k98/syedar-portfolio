@@ -1,0 +1,532 @@
+// End-to-end checks against a running production build.
+//   npm run build && npm start        (in one terminal)
+//   npm run qa                        (in another; BASE=http://localhost:3000 by default)
+// Uses the locally installed Google Chrome through playwright-core. Exits 1 if anything fails.
+// Other engines: `npx playwright-core install firefox webkit`, then BROWSER=firefox or BROWSER=webkit.
+import * as playwright from "playwright-core";
+
+const BASE = process.env.BASE ?? "http://localhost:3000";
+const WIDTHS = [360, 390, 768, 1280, 1440];
+const CASES = ["student-experience", "driver-identity-verification", "alumni-connect", "remote-vehicle-inspection"];
+const ROUTES = ["/", ...CASES.map((c) => `/work/${c}`)];
+
+const results = [];
+const check = (name, ok, detail = "") => {
+  results.push({ name, ok });
+  console.log(`${ok ? "pass" : "FAIL"}  ${name}${detail ? `  (${detail})` : ""}`);
+};
+
+const ENGINE = process.env.BROWSER ?? "chrome";
+const browser =
+  ENGINE === "chrome"
+    ? await playwright.chromium.launch({ channel: "chrome", args: ["--enable-gpu", "--ignore-gpu-blocklist", "--use-angle=metal"] })
+    : await playwright[ENGINE].launch();
+console.log(`${ENGINE} ${browser.version()}`);
+// Safari only tabs to links with Option held, unless the reader has changed its keyboard setting.
+const TAB = ENGINE === "webkit" ? "Alt+Tab" : "Tab";
+// The written-name opening covers the home page for about three seconds, so it is off unless a check asks for it.
+const open = async (path, { width = 1440, height = 900, theme = "light", reduced = false, intro = false, wait = "networkidle" } = {}) => {
+  const ctx = await browser.newContext({
+    viewport: { width, height: width < 640 ? 800 : height },
+    colorScheme: theme,
+    reducedMotion: reduced ? "reduce" : "no-preference",
+    hasTouch: width < 640,
+  });
+  if (!intro) await ctx.addInitScript(() => (window.__noIntro = true));
+  const page = await ctx.newPage();
+  page.problems = [];
+  page.on("console", (m) => m.type() === "error" && page.problems.push(m.text().slice(0, 200)));
+  page.on("pageerror", (e) => page.problems.push(e.message.slice(0, 200)));
+  const res = await page.goto(BASE + path, { waitUntil: wait });
+  page.status = res.status();
+  return page;
+};
+const scrollThrough = (page) =>
+  page.evaluate(async () => {
+    for (let y = 0; y < document.documentElement.scrollHeight; y += 400) {
+      scrollTo(0, y);
+      await new Promise((r) => setTimeout(r, 30));
+    }
+  });
+
+// 1. Every route, every width, both themes: loads, one h1, no horizontal overflow, no console errors.
+for (const route of ROUTES) {
+  for (const width of WIDTHS) {
+    for (const theme of ["light", "dark"]) {
+      const page = await open(route, { width, theme });
+      await scrollThrough(page);
+      const info = await page.evaluate(() => ({
+        overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        h1: document.querySelectorAll("h1").length,
+        theme: document.documentElement.dataset.theme,
+      }));
+      const ok = page.status === 200 && info.overflow <= 0 && info.h1 === 1 && info.theme === theme && !page.problems.length;
+      check(`${route} @${width} ${theme}`, ok, ok ? "" : JSON.stringify({ status: page.status, ...info, problems: page.problems }));
+      await page.context().close();
+    }
+  }
+}
+
+// 2. Links: every internal link on every page resolves, and every hash has a target.
+{
+  const seen = new Set();
+  let bad = [];
+  for (const route of ROUTES) {
+    const page = await open(route);
+    const hrefs = await page.evaluate(() => [...document.querySelectorAll("a[href]")].map((a) => a.getAttribute("href")));
+    for (const href of hrefs) {
+      if (seen.has(route + href) || /^(mailto:|https?:)/.test(href)) continue;
+      seen.add(route + href);
+      const url = new URL(href, BASE + route);
+      const res = await page.request.get(url.href);
+      if (res.status() !== 200) bad.push(`${route} -> ${href} [${res.status()}]`);
+      else if (url.hash) {
+        const target = await open(url.pathname);
+        if (!(await target.$(url.hash))) bad.push(`${route} -> ${href} [no target]`);
+        await target.context().close();
+      }
+    }
+    await page.context().close();
+  }
+  check(`internal links and anchors (${seen.size} checked)`, !bad.length, bad.join("; "));
+}
+
+// 3. 404 stays on brand and returns 404; SEO files exist.
+{
+  const og = await (await browser.newContext()).request.get(`${BASE}/work/not-a-case-study/opengraph-image`);
+  check("no share image for an unknown case study", og.status() === 404, `status ${og.status()}`);
+  for (const path of ["/work/not-a-case-study", "/nowhere"]) {
+    const page = await open(path);
+    // A fresh address each run, so a cached answer cannot hide a first-visit 200. The raw HTML
+    // is checked for the heading element itself, so the 404 does not depend on JavaScript.
+    const raw = await page.request.get(`${BASE}${path}-${Date.now()}`);
+    const html = await raw.text();
+    check(`404 for ${path}`, page.status === 404 && raw.status() === 404 && /<h1[^>]*>This thread/.test(html) && (await page.textContent("h1")).includes("thread"), `first visit ${raw.status()}`);
+    await page.context().close();
+  }
+  const page = await open("/");
+  for (const f of ["/sitemap.xml", "/robots.txt", "/opengraph-image", `/work/${CASES[0]}/opengraph-image`, "/icon.svg"]) {
+    const res = await page.request.get(BASE + f);
+    check(`${f} served`, res.status() === 200, String(res.status()));
+  }
+  await page.context().close();
+}
+
+// 4. Metadata: unique title and canonical per route, JSON-LD present.
+{
+  const titles = new Set();
+  let ok = true;
+  for (const route of ROUTES) {
+    const page = await open(route);
+    const meta = await page.evaluate(() => ({
+      title: document.title,
+      canonical: document.querySelector('link[rel="canonical"]')?.getAttribute("href"),
+      desc: document.querySelector('meta[name="description"]')?.getAttribute("content"),
+      og: document.querySelector('meta[property="og:image"]')?.getAttribute("content"),
+      ld: document.querySelector('script[type="application/ld+json"]')?.textContent,
+    }));
+    if (titles.has(meta.title) || !meta.canonical?.endsWith(route === "/" ? "" : route) || !meta.desc || !meta.og || !meta.ld) ok = false;
+    titles.add(meta.title);
+    await page.context().close();
+  }
+  check("unique title, canonical, description, og:image and JSON-LD on every route", ok);
+}
+
+// 5. Theme: the switch works, and the choice survives a reload with no flash of the other theme.
+{
+  const page = await open("/", { theme: "light" });
+  // The button is named for where it leads, in both themes (the dialog's copy is not exposed while closed).
+  const named = async (to) => (await page.getByRole("button", { name: `Switch to ${to} theme`, exact: true }).count()) === 1;
+  const before = await named("dark");
+  await page.click("header button");
+  check("theme switch is named for the theme it leads to", before && (await named("light")) && !(await named("dark")));
+  const after = await page.evaluate(() => document.documentElement.dataset.theme);
+  await page.reload({ waitUntil: "domcontentloaded" });
+  const onParse = await page.evaluate(() => document.documentElement.dataset.theme);
+  check("theme switch and persistence across reload", after === "dark" && onParse === "dark", `${after}/${onParse}`);
+  await page.context().close();
+}
+
+// 5b. The opening: the name is shown once (the signature), the chapter marks are named, and a cue leads on.
+{
+  const page = await open("/");
+  const info = await page.evaluate(() => {
+    const shown = (e) => e.getClientRects().length && !e.closest(".sr-only");
+    const tw = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    let names = 0;
+    for (let n; (n = tw.nextNode()); ) if (n.textContent.includes("Syed Abdur Rahman") && n.parentElement.closest("header, #story") && shown(n.parentElement)) names++;
+    return {
+      names,
+      h1: document.querySelector("h1").textContent,
+      marks: [...document.querySelectorAll('nav[aria-label="Chapters"] a')].map((a) => a.textContent.trim()).join(","),
+      current: document.querySelector('nav[aria-label="Chapters"] a[aria-current]')?.textContent.trim(),
+      cue: document.querySelector('#story a[href="#about"]')?.textContent.trim(),
+    };
+  });
+  check("opening: name shown once, chapters named, scroll cue present", info.names === 1 && info.h1.includes("Syed Abdur Rahman") && info.marks === "Story,Person,Work,Beneath,Next" && info.current === "Story" && info.cue === "Begin", JSON.stringify(info));
+  await page.context().close();
+}
+
+// 5d. The written-name opening: plays on a full load of the home page, lands on the header's signature,
+// can be skipped with any input, and stays away where it would be in the way.
+{
+  // The 3D scenes wait for the opening to end before they are set up (it would stall the pen). Where the
+  // browser has WebGL, a canvas must follow; phones never get one.
+  const scene = async (page) =>
+    !(await page.evaluate(() => innerWidth >= 1024 && Boolean(document.createElement("canvas").getContext("webgl2")))) ||
+    page.waitForSelector("canvas", { state: "attached", timeout: 4000 }).then(() => true, () => false);
+  const state = (page) =>
+    page.evaluate(() => ({
+      on: /\bintro/.test(document.documentElement.className),
+      cover: Boolean(document.querySelector("[data-intro] span")?.getClientRects().length),
+      logo: getComputedStyle(document.querySelector("header a")).visibility,
+    }));
+  for (const [width, theme] of [[1440, "dark"], [390, "light"]]) {
+    const page = await open("/", { width, theme, intro: true, wait: "domcontentloaded" });
+    const start = await state(page);
+    // Follow the name while it travels; keep the last place it was seen, and where the signature is.
+    const land = await page.evaluate(
+      () =>
+        new Promise((done) => {
+          const name = document.querySelector("[data-intro] span");
+          const logo = document.querySelector("header a");
+          // Where the first and last letter of each written word start, as a fraction of the name's box,
+          // and the same for the signature's own letters. (A fraction, because the last frame seen is a
+          // moment before the move ends.)
+          const written = () => {
+            const box = name.getBoundingClientRect();
+            return [...document.querySelectorAll("[data-intro] text")].flatMap((t) => {
+              const m = t.getScreenCTM();
+              return [0, t.getNumberOfChars() - 1].map((i) => (t.getStartPositionOfChar(i).matrixTransform(m).x - box.left) / box.width);
+            });
+          };
+          const signed = () => {
+            const box = logo.getBoundingClientRect();
+            let at = 0;
+            return logo.textContent.split(" ").flatMap((w) => {
+              const starts = [at, at + w.length - 1].map((i) => {
+                const r = document.createRange();
+                r.setStart(logo.firstChild, i);
+                r.setEnd(logo.firstChild, i + 1);
+                return (r.getBoundingClientRect().left - box.left) / box.width;
+              });
+              at += w.length + 1;
+              return starts;
+            });
+          };
+          let last = null;
+          let ink = null;
+          let moved = false;
+          let inked = 0;
+          let leftAt = 0;
+          const t0 = performance.now();
+          const tick = () => {
+            if (performance.now() - t0 > 9000) return done({ moved, ms: 9000, dx: 99, dy: 99, dw: 99 }); // never hang the run
+            const c = document.documentElement.classList;
+            // How much of the name the pen has uncovered: the strokes of the mask that have had their turn.
+            const strokes = [...document.querySelectorAll("[data-intro] mask path")];
+            const drawn = strokes.filter((p) => parseFloat(getComputedStyle(p).strokeDashoffset) < 0.001).length / (strokes.length || 1);
+            if (c.contains("intro")) inked = drawn;
+            if (c.contains("intro-out")) {
+              if (!moved) leftAt = Math.round(performance.now());
+              moved = true;
+              last = name.getBoundingClientRect().toJSON();
+              ink = written();
+            }
+            if (!c.contains("intro") && !c.contains("intro-out")) {
+              const to = logo.getBoundingClientRect();
+              const edges = signed();
+              // `glyphs`: how far, in px at the signature's size, the first and last letter of each written word are from the signature's own.
+              return done({ moved, ms: Math.round(performance.now() - t0), leftAt, inked, dx: last && Math.round(last.left - to.left), dy: last && Math.round(last.top - to.top), dw: last && Math.round(last.width - to.width), glyphs: ink && ink.map((x, i) => Math.round((x - edges[i]) * to.width * 10) / 10) });
+            }
+            requestAnimationFrame(tick);
+          };
+          tick();
+        }),
+    );
+    const end = await state(page);
+    const before3D = await page.evaluate(() => document.querySelectorAll("canvas").length);
+    const after3D = await scene(page);
+    const names = await page.evaluate(() => {
+      const tw = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      let n = 0;
+      for (let t; (t = tw.nextNode()); ) if (t.textContent.includes("Syed Abdur Rahman") && t.parentElement.getClientRects().length && !t.parentElement.closest(".sr-only") && t.parentElement.closest("header, #story, [data-intro]")) n++;
+      return n;
+    });
+    const ok = land.inked === 1 && land.leftAt > 2500 && land.glyphs?.length === 6 && land.glyphs.every((v) => Math.abs(v) <= 1) && start.on && start.cover && start.logo === "hidden" && land.moved && Math.abs(land.dx) <= 3 && Math.abs(land.dy) <= 3 && Math.abs(land.dw) <= 4 && !end.on && !end.cover && end.logo === "visible" && names === 1 && before3D === 0 && after3D && !page.problems.length;
+    check(`opening @${width} ${theme}: the name is written stroke by stroke to the end, lands letter on letter on the signature and leaves one name; 3D is set up only afterwards`, ok, JSON.stringify({ start, land, end, names, before3D, after3D, problems: page.problems }));
+    await page.context().close();
+  }
+  {
+    const page = await open("/", { intro: true, wait: "domcontentloaded" });
+    await page.waitForFunction(() => document.documentElement.classList.contains("lenis") || document.readyState === "complete");
+    await page.waitForTimeout(300); // the listeners arrive with the page's script
+    const before = await state(page);
+    await page.keyboard.press("ArrowDown");
+    await page.waitForTimeout(100);
+    const after = await state(page);
+    const after3D = await scene(page);
+    check("opening can be skipped with a key, and 3D is then set up", before.on && !after.on && !after.cover && after.logo === "visible" && after3D, JSON.stringify({ before, after, after3D }));
+    await page.context().close();
+  }
+  {
+    const seen = [];
+    for (const [path, opts] of [["/", { reduced: true }], ["/#work", {}], [`/work/${CASES[0]}`, {}]]) {
+      const page = await open(path, { ...opts, intro: true, wait: "domcontentloaded" });
+      const s = await state(page);
+      if (s.on || s.cover || s.logo !== "visible") seen.push(path + JSON.stringify(s));
+      await page.context().close();
+    }
+    check("no opening under reduced motion, on a link into the page, or on a case study", !seen.length, seen.join(" "));
+  }
+  {
+    // Reloading part-way down: the browser restores the place, and the opening must not sit over it.
+    const page = await open("/", { intro: true });
+    await page.keyboard.press("ArrowDown");
+    await page.evaluate(() => scrollTo(0, 3000));
+    await page.waitForTimeout(1200);
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await page.waitForTimeout(1000);
+    const s = { ...(await state(page)), y: await page.evaluate(() => Math.round(scrollY)) };
+    check("no opening over a page reloaded part-way down", !s.on && !s.cover && s.logo === "visible" && s.y > 2000, JSON.stringify(s));
+    await page.context().close();
+  }
+  {
+    // Coming back to the home page from a case study is not a fresh arrival.
+    const page = await open(`/work/${CASES[0]}`, { intro: true });
+    await page.click("header a");
+    await page.waitForURL((u) => u.pathname === "/");
+    await page.waitForTimeout(300);
+    const s = await state(page);
+    check("no opening when returning to the home page from a case study", !s.on && !s.cover && s.logo === "visible", JSON.stringify(s));
+    await page.context().close();
+  }
+  {
+    // The key word: unscrambles once after a normal load, and never with reduced motion.
+    const sample = async (reduced) => {
+      const page = await open("/", { reduced, wait: "domcontentloaded" });
+      const seen = await page.evaluate(
+        () =>
+          new Promise((done) => {
+            const words = new Set();
+            const t0 = performance.now();
+            const tick = () => {
+              const em = document.querySelector("h1 em");
+              if (em) words.add(em.textContent);
+              if (performance.now() - t0 < 1800) requestAnimationFrame(tick);
+              else done([...words]);
+            };
+            tick();
+          }),
+      );
+      const last = await page.textContent("h1 em");
+      await page.context().close();
+      return { seen: seen.length, last };
+    };
+    const moving = await sample(false);
+    const still = await sample(true);
+    check("headline key word unscrambles once, and stays put with reduced motion", moving.seen > 1 && moving.last === "Figuring" && still.seen === 1 && still.last === "Figuring", JSON.stringify({ moving, still }));
+  }
+}
+
+// 5c. The header fits where it is tightest: the signature beside the full menu.
+{
+  let ok = true;
+  const seen = [];
+  for (const width of [640, 667, 700, 768]) {
+    const page = await open("/", { width });
+    const right = await page.evaluate(() => Math.round(innerWidth - document.querySelector("header button").getBoundingClientRect().right));
+    seen.push(`${width}:${right}`);
+    if (right < 16) ok = false;
+    await page.context().close();
+  }
+  check("header fits from 640 to 768px (theme button inside the page margin)", ok, seen.join(" "));
+}
+
+// 5e. Act IV: the travelling dots ride their paths (not parked at the drawing's corner), choosing a layer
+// lights it up, and with reduced motion the dots are gone.
+{
+  const dots = (page) =>
+    page.evaluate(() => {
+      const all = [...document.querySelectorAll("#depth svg circle")].filter((c) => getComputedStyle(c).offsetPath !== "none" && c.getClientRects().length);
+      const parked = all.filter((c) => {
+        const r = c.getBoundingClientRect();
+        const o = c.ownerSVGElement.getBoundingClientRect();
+        return Math.hypot(r.x + r.width / 2 - o.x, r.y + r.height / 2 - o.y) < 12;
+      });
+      return { dots: all.length, parked: parked.length };
+    });
+  const page = await open("/", { width: 390 });
+  await page.locator("#depth figure").first().scrollIntoViewIfNeeded();
+  await page.waitForTimeout(900);
+  const moving = await dots(page);
+  const lit = () => page.evaluate(() => document.querySelectorAll("#depth svg circle[data-on]").length);
+  const first = await lit();
+  await page.locator("#depth button[aria-pressed]").nth(3).click();
+  const fourth = await lit();
+  await page.context().close();
+  const calm = await open("/", { width: 390, reduced: true });
+  const still = await dots(calm);
+  await calm.context().close();
+  check("Act IV: dots travel their paths, a chosen layer lights up, no dots with reduced motion", moving.dots >= 8 && moving.parked === 0 && first === 4 && fourth === 7 && still.dots === 0, JSON.stringify({ moving, first, fourth, still }));
+}
+
+// 6. Reduced motion: no 3D, no smooth scrolling, no sticky opening, line and text fully visible.
+{
+  const page = await open("/", { reduced: true });
+  await scrollThrough(page);
+  const info = await page.evaluate(() => ({
+    canvas: document.querySelectorAll("canvas").length,
+    lenis: document.documentElement.classList.contains("lenis"),
+    heroHeight: document.querySelector("#story").offsetHeight / innerHeight,
+    clipped: [...document.querySelectorAll("[data-thread]")].filter((s) => getComputedStyle(s).clipPath !== "none").length,
+    dim: [...document.querySelectorAll("[data-words] span, [data-reveal], #story a, #story h1 span, #story p")].filter((s) => +getComputedStyle(s).opacity < 1).length,
+  }));
+  check("reduced motion gives a static page with everything visible", info.canvas === 0 && !info.lenis && info.heroHeight < 1.2 && info.clipped === 0 && info.dim === 0, JSON.stringify(info));
+  await page.context().close();
+}
+
+// 7. 3D: present on desktop (if this Chrome has WebGL), absent below 640px.
+{
+  const desk = await open("/");
+  await desk.waitForTimeout(1500);
+  const webgl = await desk.evaluate(() => Boolean(document.createElement("canvas").getContext("webgl2")));
+  const canvases = await desk.evaluate(() => document.querySelectorAll("canvas").length);
+  check("3D scene mounts on desktop", webgl ? canvases >= 1 : true, webgl ? `${canvases} canvas` : "no WebGL in this browser: 2D fallback shown");
+  const lenis = await desk.evaluate(() => document.documentElement.classList.contains("lenis"));
+  check("smooth scrolling active on desktop", lenis);
+  await desk.click('header a[href="#work"]');
+  await desk.waitForTimeout(2500);
+  const top = await desk.evaluate(() => Math.round(document.querySelector("#work").getBoundingClientRect().top));
+  const current = await desk.evaluate(() => document.querySelector("header a[aria-current]")?.textContent);
+  check("header link scrolls to its chapter and marks it current", Math.abs(top - 64) < 40 && current === "Work", `top ${top}, current ${current}`);
+  await desk.click('#work a[href^="/work/"]');
+  await desk.waitForURL("**/work/**");
+  await desk.waitForTimeout(900);
+  await desk.click('header a[href="/#contact"]');
+  await desk.waitForURL("**/#contact");
+  await desk.waitForTimeout(2500);
+  const contactTop = await desk.evaluate(() => Math.round(document.querySelector("#contact").getBoundingClientRect().top));
+  check("contact is one action away from a case study", contactTop < 400 && contactTop > -400, `top ${contactTop}`);
+  await desk.context().close();
+  const phone = await open("/", { width: 390 });
+  await scrollThrough(phone);
+  const three = await phone.evaluate(() => ({
+    canvas: document.querySelectorAll("canvas").length,
+    scripts: performance.getEntriesByType("resource").filter((r) => r.initiatorType === "script").length,
+  }));
+  check("no 3D on phones (2D versions only)", three.canvas === 0, JSON.stringify(three));
+  await phone.context().close();
+}
+
+// 8. Keyboard: skip link is first, moves focus to the content; focus ring is the designed one.
+{
+  const page = await open("/");
+  await page.keyboard.press(TAB);
+  const first = await page.evaluate(() => document.activeElement.textContent.trim());
+  await page.keyboard.press("Enter");
+  await page.waitForTimeout(200);
+  const hash = await page.evaluate(() => location.hash);
+  await page.keyboard.press(TAB);
+  const next = await page.evaluate(() => {
+    const el = document.activeElement;
+    const s = getComputedStyle(el);
+    return { inMain: Boolean(el.closest("main")) || el.closest("header") !== null, outline: s.outlineStyle, width: s.outlineWidth };
+  });
+  check("skip link, then a visible custom focus ring", first === "Skip to content" && hash === "#main" && next.outline === "solid", JSON.stringify({ first, hash, ...next }));
+  await page.context().close();
+}
+
+// 9. Mobile navigation: sheet opens, targets are large, a chapter link closes it and moves the page.
+{
+  const page = await open("/", { width: 390 });
+  await page.click('button[aria-haspopup="dialog"]');
+  await page.waitForTimeout(600);
+  const sheet = await page.evaluate(() => {
+    const d = document.querySelector("dialog");
+    return { open: d.open, minTarget: Math.min(...[...d.querySelectorAll("a, button")].map((e) => e.getBoundingClientRect().height)) };
+  });
+  await page.click('dialog a[href="#work"]');
+  await page.waitForTimeout(900);
+  const after = await page.evaluate(() => ({ open: document.querySelector("dialog").open, top: Math.round(document.querySelector("#work").getBoundingClientRect().top) }));
+  const contact = await page.evaluate(() => {
+    const a = [...document.querySelectorAll('a[href="#contact"]')].find((e) => e.getBoundingClientRect().height > 0 && getComputedStyle(e).position !== "static" || e.offsetParent);
+    return Boolean(a);
+  });
+  check("mobile sheet: opens, 44px targets, navigates and closes", sheet.open && sheet.minTarget >= 44 && !after.open && Math.abs(after.top) < 120 && contact, JSON.stringify({ ...sheet, ...after }));
+  await page.context().close();
+}
+
+// 10. Back navigation keeps the reader's place.
+{
+  const page = await open("/");
+  // Bring the link into view first: clicking would scroll to it anyway, and "before" must be where the reader was.
+  await page.locator(`#work a[href="/work/${CASES[1]}"]`).scrollIntoViewIfNeeded();
+  await page.waitForTimeout(1200);
+  const before = await page.evaluate(() => scrollY);
+  await page.click(`#work a[href="/work/${CASES[1]}"]`);
+  await page.waitForURL(`**/work/${CASES[1]}`);
+  await page.waitForTimeout(500);
+  const top = await page.evaluate(() => scrollY);
+  await page.goBack();
+  await page.waitForTimeout(1500);
+  const after = await page.evaluate(() => scrollY);
+  check("case study opens at the top; back returns to the same place", top < 50 && Math.abs(after - before) < 80, `${before} -> ${top} -> ${after}`);
+  await page.context().close();
+}
+
+// 10b. A link clicked while the page is still gliding opens the next page at its top, and stays there.
+{
+  const page = await open(`/work/${CASES[0]}`);
+  await page.waitForTimeout(1200);
+  await page.mouse.move(700, 450);
+  const link = page.locator('main a[href^="/work/"]').last();
+  await link.scrollIntoViewIfNeeded();
+  await page.waitForTimeout(600);
+  for (let i = 0; i < 6; i++) await page.mouse.wheel(0, -120);
+  await page.waitForTimeout(60);
+  const from = await page.evaluate(() => Math.round(scrollY));
+  const href = await link.getAttribute("href");
+  await link.click({ noWaitAfter: true });
+  await page.waitForURL(`**${href}`);
+  const trace = [];
+  for (let i = 0; i < 8; i++) {
+    await page.waitForTimeout(150);
+    trace.push(await page.evaluate(() => Math.round(scrollY)));
+  }
+  check("a link clicked mid-scroll opens the next case study at the top", from > 500 && Math.max(...trace) < 50, `from ${from}: ${trace.join(" ")}`);
+  await page.context().close();
+}
+
+// 11. Interactions in the case studies.
+{
+  let page = await open(`/work/${CASES[1]}`);
+  for (let i = 0; i < 4; i++) await page.click('button:has-text("Next")');
+  const stage = await page.textContent("figure h3");
+  await page.click('button:has-text("Someone not enrolled")');
+  const result = await page.textContent('p[aria-live="polite"]:has-text("API")').catch(() => "");
+  check("pipeline steps to the API fallback; unknown face is not matched", stage === "API fallback" && result.includes("cannot decide"), stage);
+  await page.context().close();
+
+  page = await open(`/work/${CASES[2]}`);
+  await page.fill("#chat-input", "Hello");
+  await page.keyboard.press("Enter");
+  const pending = await page.locator('[data-status="pending"]').count();
+  await page.waitForSelector('[data-status="sent"]', { timeout: 4000 });
+  await page.waitForTimeout(2200);
+  const replies = await page.locator('[data-from="them"]').count();
+  check("chat: message shows as pending at once, then settles, then a reply arrives", pending === 1 && replies >= 2, `pending ${pending}, replies ${replies}`);
+  await page.context().close();
+
+  page = await open(`/work/${CASES[3]}`);
+  await page.click('button:has-text("Capture")');
+  await page.waitForSelector('text="1 of 5 uploaded. Next: driver side."', { timeout: 5000 }).catch(() => {});
+  const status = await page.textContent('figure p[aria-live="polite"]');
+  check("inspection: capture uploads and advances to the next step", status.startsWith("1 of 5"), status);
+  await page.context().close();
+}
+
+await browser.close();
+const failed = results.filter((r) => !r.ok);
+console.log(`\n${results.length - failed.length} of ${results.length} checks passed.`);
+process.exit(failed.length ? 1 : 0);

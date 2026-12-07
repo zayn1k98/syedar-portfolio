@@ -1,0 +1,151 @@
+.flow {
+  display: grid;
+  gap: var(--s3);
+}
+
+.steps {
+  display: grid;
+}
+
+.step {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  grid-template-areas:
+    "line line"
+    "meta button"
+    "name button";
+  column-gap: var(--s2);
+  row-gap: 2px;
+  align-items: center;
+  padding-bottom: var(--s3);
+  color: var(--muted);
+  transition: color var(--dur-m) var(--ease-out);
+}
+
+.step[data-current],
+.step[data-state="done"] {
+  color: var(--ink);
+}
+
+.line {
+  grid-area: line;
+  height: 1.5px;
+  margin-bottom: var(--s2);
+  background: var(--rule);
+}
+
+.fill {
+  display: block;
+  height: 100%;
+  background: var(--thread);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0s linear;
+}
+
+.step:not([data-state="idle"]) .fill {
+  transform: scaleX(1);
+}
+
+.step[data-state="idle"] .fill {
+  transition-duration: 0s !important;
+}
+
+.step > .meta {
+  grid-area: meta;
+}
+
+.name {
+  grid-area: name;
+  font-family: var(--font-display);
+  font-size: var(--t-h3);
+  line-height: 1.1;
+}
+
+.view {
+  display: none;
+}
+
+.view path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.25;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.view .tick {
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+
+.capture,
+.reset {
+  min-height: 44px;
+  padding-inline: var(--s2);
+  border: 1px solid var(--ink);
+  border-radius: var(--radius);
+  font-size: var(--t-small);
+  color: var(--ink);
+  transition:
+    background-color var(--dur-s) var(--ease-out),
+    color var(--dur-s) var(--ease-out);
+}
+
+.capture {
+  grid-area: button;
+  min-width: 7.5rem;
+}
+
+.capture:hover:not(:disabled),
+.reset:hover:not(:disabled) {
+  background: var(--ink);
+  color: var(--bg);
+}
+
+.capture:disabled,
+.reset:disabled {
+  border-color: var(--rule);
+  color: var(--muted);
+  cursor: default;
+}
+
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+}
+
+@media (min-width: 900px) {
+  /* Five steps side by side: the five upload lines join into one. */
+  .steps {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+
+  .step {
+    grid-template-columns: 1fr;
+    grid-template-areas: "line" "meta" "name" "view" "button";
+    row-gap: var(--s1);
+    padding-right: var(--s3);
+    padding-bottom: 0;
+  }
+
+  .line {
+    margin-right: calc(var(--s3) * -1);
+  }
+
+  .view {
+    grid-area: view;
+    display: block;
+    margin-block: var(--s2);
+    background: var(--surface);
+    border-radius: var(--radius);
+  }
+
+  .capture {
+    justify-self: start;
+  }
+}

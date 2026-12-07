@@ -1,0 +1,22 @@
+.field {
+  position: relative;
+}
+
+.canvas {
+  display: block;
+  width: 100%;
+  /* reserve roughly its final height before the script sizes it exactly, so nothing jumps */
+  min-height: 36svh;
+}
+
+.tally {
+  position: sticky;
+  top: calc(var(--header) + var(--s2));
+  z-index: 1;
+  width: max-content;
+  margin-bottom: var(--s2);
+  padding: 4px 8px;
+  background: var(--bg);
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}

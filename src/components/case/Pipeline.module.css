@@ -1,0 +1,236 @@
+.pipeline {
+  display: grid;
+  gap: var(--s4);
+}
+
+/* ---------- Track ---------- */
+
+.track {
+  display: grid;
+  grid-template-columns: minmax(0, 4fr) minmax(0, 1.5fr);
+  gap: var(--s1);
+}
+
+.device,
+.network {
+  min-width: 0;
+  padding: var(--s2) 12px;
+  border: 1px solid var(--ink);
+  border-radius: var(--radius);
+}
+
+.network {
+  border-style: dashed;
+  border-color: var(--muted);
+}
+
+.zone {
+  margin-bottom: var(--s2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.zoneMore {
+  display: none;
+}
+
+.device ol {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+}
+
+.tab {
+  position: relative;
+  width: 100%;
+  min-height: 44px;
+  display: grid;
+  justify-items: start;
+  gap: var(--s1);
+  padding-top: var(--s2);
+  text-align: left;
+  font-size: var(--t-small);
+  color: var(--muted);
+  transition: color var(--dur-s) var(--ease-out);
+}
+
+/* The line through the stages. */
+.tab::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 1.5px;
+  background: var(--rule);
+  transform-origin: left;
+  transition: background-color var(--dur-m) var(--ease-out);
+}
+
+.tab[data-done]::before,
+.tab[aria-current]::before {
+  background: var(--thread);
+}
+
+.tab:hover,
+.tab[data-done],
+.tab[aria-current] {
+  color: var(--ink);
+}
+
+.num {
+  font-family: var(--font-mono);
+  font-size: var(--t-meta);
+}
+
+.tab[aria-current] .num {
+  color: var(--accent);
+}
+
+.tabLabel {
+  display: none;
+}
+
+/* ---------- Stage ---------- */
+
+.stage {
+  display: grid;
+  gap: var(--s3);
+}
+
+.frame {
+  background: var(--surface);
+  border-radius: var(--radius);
+}
+
+.drawing {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 3;
+}
+
+.ink,
+.accent,
+.dashed,
+.threshold {
+  fill: none;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.ink {
+  stroke: var(--ink);
+}
+
+.inkFill {
+  fill: var(--ink);
+}
+
+.accent,
+.threshold {
+  stroke: var(--accent);
+}
+
+.threshold {
+  stroke-dasharray: 3 5;
+}
+
+.dashed {
+  stroke: var(--muted);
+  stroke-dasharray: 4 6;
+}
+
+.dot,
+.cell {
+  fill: var(--accent);
+}
+
+.note,
+.noteAccent {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  fill: var(--muted);
+}
+
+.noteAccent {
+  fill: var(--accent);
+}
+
+.text {
+  display: grid;
+  gap: var(--s2);
+  align-content: start;
+  max-width: 52ch;
+}
+
+.tech {
+  color: var(--accent);
+}
+
+.net {
+  color: var(--accent);
+}
+
+.controls {
+  display: flex;
+  gap: var(--s2);
+  margin-top: var(--s2);
+}
+
+.step {
+  min-height: 44px;
+  padding-inline: var(--s3);
+  border: 1px solid var(--ink);
+  border-radius: var(--radius);
+  font-size: var(--t-small);
+  transition:
+    background-color var(--dur-s) var(--ease-out),
+    color var(--dur-s) var(--ease-out),
+    opacity var(--dur-s) var(--ease-out);
+}
+
+.step:hover:not(:disabled) {
+  background: var(--ink);
+  color: var(--bg);
+}
+
+.step:disabled {
+  border-color: var(--rule);
+  color: var(--muted);
+  cursor: default;
+}
+
+@media (min-width: 640px) {
+  .track {
+    grid-template-columns: minmax(0, 4fr) minmax(0, 1fr);
+    gap: var(--s2);
+  }
+
+  .device,
+  .network {
+    padding: var(--s2);
+  }
+
+  .tabLabel {
+    display: block;
+  }
+
+  .zoneMore {
+    display: inline;
+  }
+
+  .stage {
+    grid-template-columns: 1fr 1fr;
+    gap: var(--s6);
+    align-items: center;
+  }
+}
+
+@media (min-width: 1024px) {
+  .stage {
+    grid-template-columns: 7fr 5fr;
+  }
+}
