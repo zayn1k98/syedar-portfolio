@@ -5,11 +5,6 @@ import { site } from "@/content/site";
 import { signature } from "@/lib/signature";
 import styles from "./Intro.module.css";
 
-const HOLD = 350; // a beat with the finished signature before it moves
-// The rest of the opening, counted from the moment the name sets off. CSS reads these as --intro-* (see below).
-const MOVE = 900; // the name's journey to the header
-const KNOT = 900; // then the line in Act I is drawn from its top (ActOne.module.css)
-
 // The writing. Each pen stroke takes time by its length (short ones a little longer than their share,
 // as a hand does), with a short lift between strokes and a longer one between words.
 const START = 150;
@@ -51,6 +46,18 @@ const region = { x: -EM / 2, y: -EM / 2, width: W + EM, height: H + EM };
 // The strokes were traced for one name in one typeface. For any other name, fall back to a plain wipe.
 const traced = signature.name === site.name;
 
+// Where the pen leaves the last letter, and which way it is heading as it does (signature units).
+const [[fromX, fromY], END] = pen[pen.length - 1].d.split("L").slice(-2).map((xy) => xy.split(" ").map(Number));
+const OUT = [(END[0] - fromX) / Math.hypot(END[0] - fromX, END[1] - fromY), (END[1] - fromY) / Math.hypot(END[0] - fromX, END[1] - fromY)];
+
+// What follows the writing, counted from the moment the thread's head runs off the last letter.
+// CSS reads these as --intro-* (see the style element below).
+const GLIDE = LEAD + 40; // the name sets off for the header once the ink has caught up with the thread
+const MOVE = 800; // its journey there
+const LEG = 460; // meanwhile the thread crosses the screen to the top of the line in Act I
+const TRAIL = 2 * LEAD; // how long any point of that crossing stays lit: long enough to read as a line, not a spark
+const KNOT = 900; // which is then drawn from there (ActOne.module.css)
+
 /**
  * The opening. On a full load of the home page the name is written at the centre of the screen,
  * then travels to the top-left corner and becomes the header's signature while the page appears.
@@ -64,16 +71,22 @@ const traced = signature.name === site.name;
  * same path a moment ahead of the ink, a small tip at its head. Each stretch of it is gone once the ink
  * has caught up, so the finished name carries none of it.
  *
+ * When its head runs off the last letter the thread does not stop. It lets go of the name and crosses
+ * the screen on its own, over the top and straight down into the start of the line in Act I, which is
+ * then drawn from that point: one line from the first letter to the knot. The name, meanwhile, travels
+ * to the header.
+ *
  * The head script decides whether it plays (class "intro" on <html>), CSS does the writing, and
- * this component only does the move. So the page underneath is painted from the first frame, a
+ * this component does what follows it. So the page underneath is painted from the first frame, a
  * slow device never waits on script to see the name, and if script never runs CSS lifts the cover.
  *
- * From the move on, <html> carries "intro-cascade" for good: what the page brings in after the name
+ * From the hand-off on, <html> carries "intro-cascade" for good: what the page brings in after the name
  * (the line in Act I, so far) takes its delay from it. Any key, click, tap or scroll ends it all at once.
  */
 export function Intro() {
   const cover = useRef<HTMLDivElement>(null);
   const name = useRef<HTMLSpanElement>(null);
+  const leg = useRef<SVGSVGElement>(null);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -111,26 +124,54 @@ export function Intro() {
       done();
     };
 
+    // The thread's crossing: from the end of the last letter, the way the pen was heading, over the top
+    // and straight down into the first point of the line in Act I (which starts out heading straight down).
+    const cross = () => {
+      const paths = leg.current?.querySelectorAll("path");
+      const knot = document.querySelector<SVGPathElement>("#story path.thread");
+      const m = text.querySelector("svg")?.getScreenCTM();
+      const k = knot?.getScreenCTM();
+      if (!paths || !knot || !m || !k) return;
+      const [head, tail, line, tip] = paths;
+      const a = new DOMPoint(END[0], END[1]).matrixTransform(m);
+      const b = knot.getPointAtLength(0).matrixTransform(k);
+      const reach = Math.hypot(b.x - a.x, b.y - a.y) * 0.45;
+      // Kept on the screen: on a phone the name ends close to the right edge, and the line can start close to the top.
+      const out = OUT[0] > 0 ? Math.min(reach, Math.max(0, innerWidth - 12 - a.x) / OUT[0]) : reach;
+      const up = Math.min(reach, Math.max(0, b.y - 10) * 3);
+      const d = `M${a.x} ${a.y}C${a.x + OUT[0] * out} ${a.y + OUT[1] * out} ${b.x} ${b.y - up} ${b.x} ${b.y}`;
+      for (const path of [head, tail, line]) path.setAttribute("d", d);
+      tip.style.offsetPath = `path("${d}")`;
+      // Quick off the letter and quick into the line, as the pen was and as the line will be drawn; unhurried between.
+      const fly = { duration: LEG, easing: "cubic-bezier(0.1, 0.3, 0.9, 0.7)", fill: "both" as const };
+      // The same window as in the name: opened by the head, closed behind it a fixed time later.
+      head.animate({ strokeDashoffset: [1, 0] }, fly);
+      tail.animate({ strokeDashoffset: [1, 0] }, { ...fly, delay: TRAIL });
+      tip.animate({ offsetDistance: ["0%", "100%"], opacity: [1, 1] }, { ...fly, fill: "none" });
+    };
+
     const leave = () => {
       const logo = document.querySelector<HTMLElement>("header a");
       // The header is only where the name should land while the page is at the top.
       if (over || !logo || scrollY > 0) return skip();
       const from = text.getBoundingClientRect();
       const to = logo.getBoundingClientRect();
+      cross();
       text.style.transform = `translate(${to.left - from.left}px, ${to.top - from.top}px) scale(${to.width / from.width})`;
       root.classList.replace("intro", "intro-out");
       root.classList.add("intro-cascade");
       dispatchEvent(new Event("intro:out"));
       // A few frames' grace at the end: the animations start a frame after these timers do.
-      timers = [window.setTimeout(land, MOVE), window.setTimeout(done, MOVE + KNOT + 100)];
+      timers = [window.setTimeout(land, GLIDE + MOVE), window.setTimeout(done, Math.max(GLIDE + MOVE, LEG + KNOT) + 100)];
     };
 
     if (scrollY > 0) return skip();
     for (const type of inputs) addEventListener(type, skip, { passive: true });
-    // Wait for the writing, however much of it had already played before this script arrived.
-    Promise.all(text.getAnimations({ subtree: true }).map((a) => a.finished)).then(() => {
-      if (over) return;
-      timers = [window.setTimeout(leave, HOLD)];
+    // The hand-off is the moment the thread's head runs off the last letter. If that has passed before this
+    // script arrived (or the name is not a traced one), it is whenever the writing is finished.
+    const head = text.querySelector("[data-exit]")?.getAnimations() ?? [];
+    Promise.all((head.length ? head : text.getAnimations({ subtree: true })).map((a) => a.finished)).then(() => {
+      if (!over) leave();
     }, skip);
     // Unmounted while still writing: stand down and leave the classes, so a remount (React's development
     // double-run, for one) picks the opening up again. Unmounted later: finish, or the logo stays hidden.
@@ -139,8 +180,17 @@ export function Intro() {
 
   return (
     <div ref={cover} className={styles.intro} data-intro aria-hidden>
-      <style>{`:root{--intro-move:${MOVE}ms;--intro-knot:${KNOT}ms}`}</style>
+      <style>{`:root{--intro-glide:${GLIDE}ms;--intro-move:${MOVE}ms;--intro-leg:${LEG}ms;--intro-knot:${KNOT}ms}`}</style>
       <div className={styles.bg} />
+      {/* The thread's crossing. In screen pixels; its path is only known at the hand-off (see `cross`). */}
+      <svg ref={leg} className={styles.leg} focusable={false}>
+        <mask id="intro-leg">
+          <path pathLength={1} className={styles.window} style={{ strokeWidth: 12 }} />
+          <path pathLength={1} className={`${styles.window} ${styles.spent}`} style={{ strokeWidth: 16 }} />
+        </mask>
+        <path className="thread" mask="url(#intro-leg)" />
+        <path d="M0 0h.01" className={styles.tip} />
+      </svg>
       <span ref={name} className={traced ? styles.name : `${styles.name} ${styles.wipe}`}>
         {traced ? (
           <>
@@ -178,9 +228,9 @@ export function Intro() {
                   </text>
                 ))}
               </g>
-              {pen.map((s) => (
+              {pen.map((s, i) => (
                 // The thread's head. A dot drawn as a stroke with no length, so its size can be set in screen pixels (see .tip).
-                <path key={s.d} d="M0 0h.01" className={styles.tip} style={{ offsetPath: `path("${s.d}")`, ...timing(s, LEAD) }} />
+                <path key={s.d} d="M0 0h.01" className={styles.tip} data-exit={i === pen.length - 1 || undefined} style={{ offsetPath: `path("${s.d}")`, ...timing(s, LEAD) }} />
               ))}
             </svg>
           </>
