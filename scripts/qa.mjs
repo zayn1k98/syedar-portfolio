@@ -177,13 +177,39 @@ for (const route of ROUTES) {
     page.waitForSelector("canvas", { state: "attached", timeout: 4000 }).then(() => true, () => false);
   const state = (page) =>
     page.evaluate(() => ({
-      on: /\bintro/.test(document.documentElement.className),
+      // "intro-cascade" stays on <html> afterwards by design; these two are the opening itself.
+      on: ["intro", "intro-out"].some((c) => document.documentElement.classList.contains(c)),
       cover: Boolean(document.querySelector("[data-intro] span")?.getClientRects().length),
       logo: getComputedStyle(document.querySelector("header a")).visibility,
     }));
+  // The parts of the first screen that arrive after the name, and where each can be seen at this moment
+  // (null while it is held back: transparent, or moved out of what clips it). Parts not laid out at this
+  // size are left out. Runs in the page.
+  const parts = () => {
+    const cut = (a, b) => ({ left: Math.max(a.left, b.left), top: Math.max(a.top, b.top), right: Math.min(a.right, b.right), bottom: Math.min(a.bottom, b.bottom) });
+    const out = {};
+    const add = (name, el, clip = { left: 0, top: 0, right: innerWidth, bottom: innerHeight }) => {
+      const box = el.getBoundingClientRect();
+      if (!box.width || !box.height) return;
+      let opacity = 1;
+      for (let n = el; n; n = n.parentElement) opacity *= getComputedStyle(n).opacity;
+      const r = cut(box, clip);
+      out[name] = opacity > 0.02 && r.right - r.left > 0.5 && r.bottom - r.top > 0.5 ? r : null;
+    };
+    add("label", document.querySelector("#story h1 > .meta"));
+    document.querySelectorAll("#story h1 > [aria-hidden] > span > span").forEach((el, i) => add(`line ${i + 1}`, el, el.parentElement.getBoundingClientRect()));
+    add("foot", document.querySelector("#story h1 + div"));
+    add("cue", document.querySelector('#story a[href="#about"]'));
+    document.querySelectorAll("header nav li").forEach((el, i) => add(`link ${i + 1}`, el));
+    add("theme", document.querySelector("header button"));
+    add("chapters", document.querySelector('nav[aria-label="Chapters"]'));
+    add("bar", document.querySelector('button[aria-haspopup="dialog"]').parentElement);
+    return out;
+  };
   for (const [width, theme] of [[1440, "dark"], [390, "light"]]) {
     const page = await open("/", { width, theme, intro: true, wait: "domcontentloaded" });
     const start = await state(page);
+    await page.evaluate(`window.__parts = ${parts}`);
     // Follow the name while it travels; keep the last place it was seen, and where the signature is.
     const land = await page.evaluate(
       () =>
@@ -195,10 +221,11 @@ for (const route of ROUTES) {
           // moment before the move ends.)
           const written = () => {
             const box = name.getBoundingClientRect();
-            return [...document.querySelectorAll("[data-intro] text")].flatMap((t) => {
-              const m = t.getScreenCTM();
-              return [0, t.getNumberOfChars() - 1].map((i) => (t.getStartPositionOfChar(i).matrixTransform(m).x - box.left) / box.width);
-            });
+            const m = svg.getScreenCTM();
+            // Each letter is a path, put at its own start: translate(x baseline).
+            const starts = outlines.map((p) => (new DOMPoint(parseFloat(p.getAttribute("transform").slice(10)), 0).matrixTransform(m).x - box.left) / box.width);
+            let at = 0;
+            return logo.textContent.split(" ").flatMap((w) => [starts[at], starts[(at += w.length) - 1]]);
           };
           const signed = () => {
             const box = logo.getBoundingClientRect();
@@ -219,17 +246,92 @@ for (const route of ROUTES) {
           let moved = false;
           let inked = 0;
           let leftAt = 0;
+          let knotHeld = null;
+          let ordered = true;
+          let tipSeen = 0;
+          let tipOff = 0;
+          let tipGone = null;
+          let unmasked = null;
+          let cross = {};
+          let covered = 1;
+          let early = null;
+          const under = new Set();
+          const words = new Set();
+          // The signature: its letters' outlines, the pieces of the pen's strokes in the order they are written, and the pen's tip.
+          const svg = name.querySelector("svg");
+          const outlines = [...svg.querySelectorAll(":scope > g > path")];
+          const pieces = [...svg.querySelectorAll("[data-stroke] path")];
+          const tip = svg.querySelector("[data-tip]");
+          // "No line crosses the name": the least distance, in px, from the name's letters (points along the pen
+          // strokes that write them, moved and scaled with the name) to the part of the line in Act I drawn so far.
+          const letters = pieces.flatMap((p) => {
+            const steps = Math.ceil(p.getTotalLength() / 12);
+            return Array.from({ length: steps + 1 }, (_, i) => p.getPointAtLength((p.getTotalLength() * i) / steps)).map((q) => [q.x, q.y]);
+          });
+          const line = document.querySelector("#story path.thread");
+          const lineAt = Array.from({ length: 1501 }, (_, i) => line.getPointAtLength((line.getTotalLength() * i) / 1500).matrixTransform(line.getScreenCTM()));
+          let apart = Infinity;
+          // How much of the line in Act I is still to be drawn: 1 is none of it, 0 is all of it.
+          const knot = () => parseFloat(getComputedStyle(document.querySelector("#story path.thread")).strokeDashoffset);
           const t0 = performance.now();
           const tick = () => {
-            if (performance.now() - t0 > 9000) return done({ moved, ms: 9000, dx: 99, dy: 99, dw: 99 }); // never hang the run
+            if (performance.now() - t0 > 12000) return done({ moved, ms: 12000, dx: 99, dy: 99, dw: 99 }); // never hang the run
             const c = document.documentElement.classList;
-            // How much of the name the pen has uncovered: the strokes of the mask that have had their turn.
-            const strokes = [...document.querySelectorAll("[data-intro] mask path")];
-            const drawn = strokes.filter((p) => parseFloat(getComputedStyle(p).strokeDashoffset) < 0.001).length / (strokes.length || 1);
-            if (c.contains("intro")) inked = drawn;
+            // How much of the name the pen has written: the pieces drawn to their ends. They come in order:
+            // nothing of a piece shows until every piece before it is whole.
+            const off = (p) => parseFloat(getComputedStyle(p).strokeDashoffset);
+            const done_ = pieces.map((p) => (getComputedStyle(p).visibility !== "visible" ? 0 : off(p) < 0.5 ? 2 : 1));
+            const begun = done_.findLastIndex((v) => v > 0);
+            if (done_.slice(0, Math.max(0, begun)).some((v) => v < 2)) ordered = false;
+            inked = Math.max(inked, done_.filter((v) => v === 2).length / pieces.length);
+            // The pen's tip rides the end of the line it is drawing. `tipOff`: the furthest it is seen from
+            // there, in the signature's units (2630 wide), while it is down.
+            const tipStyle = getComputedStyle(tip);
+            const lit = tipStyle.display === "none" ? 0 : +tipStyle.opacity;
+            if (c.contains("intro") && lit > 0.99 && done_[begun] === 1) {
+              const end = pieces[begun].getPointAtLength(pieces[begun].dataset.len - off(pieces[begun]));
+              const [x, y] = tip.getAttribute("transform").slice(10).split(/[ )]/).map(Number);
+              tipOff = Math.max(tipOff, Math.hypot(end.x - x, end.y - y));
+              tipSeen++;
+            }
+            // While the name is being written the cover is opaque: the name and the pen's tip are all there is.
+            if (c.contains("intro")) covered = Math.min(covered, +getComputedStyle(document.querySelector("[data-intro] > div")).opacity);
+            words.add(document.querySelector("h1 em").textContent);
             if (c.contains("intro-out")) {
-              if (!moved) leftAt = Math.round(performance.now());
+              // The page arrives behind the name: nothing at the hand-off, and never anything where the name
+              // is (its box and its letters' own boxes, which the swashes reach into).
+              const seen = Object.entries(window.__parts()).filter(([, r]) => r);
+              early ??= seen.map(([k]) => k);
+              // By now the pen is gone, and the name is the plain outlines: the mask is off.
+              tipGone ??= lit === 0;
+              unmasked ??= svg.hasAttribute("data-written") && getComputedStyle(outlines[0].parentElement).maskImage === "none";
+              const m = svg.getScreenCTM();
+              const drawnTo = Math.round((1 - knot()) * 1500);
+              if (drawnTo > 0)
+                for (const [x, y] of letters) {
+                  const q = new DOMPoint(x, y).matrixTransform(m);
+                  for (let i = 0; i <= drawnTo; i++) apart = Math.min(apart, Math.hypot(lineAt[i].x - q.x, lineAt[i].y - q.y));
+                }
+              for (const box of [name, ...outlines].map((el) => el.getBoundingClientRect()))
+                for (const [k, r] of seen) if (Math.min(box.right, r.right) - Math.max(box.left, r.left) > 1 && Math.min(box.bottom, r.bottom) - Math.max(box.top, r.top) > 1) under.add(k);
+              const [legHead, legTail] = document.querySelectorAll("#intro-leg path");
+              if (!moved) {
+                leftAt = Math.round(performance.now());
+                knotHeld = knot();
+                // The crossing, measured before the name sets off: from the end of the last letter's stroke
+                // to the first point of the line in Act I, arriving there heading straight down.
+                const at = (p, len) => p.getPointAtLength(len).matrixTransform(p.getScreenCTM());
+                const pen = pieces.at(-1);
+                const line = document.querySelector("[data-intro] > svg > path.thread");
+                const still = document.querySelector("#story path.thread");
+                const length = line.getTotalLength();
+                const [a, b, s, e, near] = [at(pen, pen.getTotalLength()), at(still, 0), at(line, 0), at(line, length), at(line, length - 3)];
+                const r = (n) => Math.round(n * 10) / 10;
+                cross = { from: r(Math.hypot(s.x - a.x, s.y - a.y)), to: r(Math.hypot(e.x - b.x, e.y - b.y)), lean: r(Math.abs(e.x - near.x)), falls: e.y > near.y, length: Math.round(length), top: Math.round(Math.min(...Array.from({ length: 40 }, (_, i) => at(line, (length * i) / 39).y))) };
+              }
               moved = true;
+              cross.seen ||= off(legTail) - off(legHead) > 0.02;
+              cross.gone = off(legTail) < 0.001;
               last = name.getBoundingClientRect().toJSON();
               ink = written();
             }
@@ -237,7 +339,11 @@ for (const route of ROUTES) {
               const to = logo.getBoundingClientRect();
               const edges = signed();
               // `glyphs`: how far, in px at the signature's size, the first and last letter of each written word are from the signature's own.
-              return done({ moved, ms: Math.round(performance.now() - t0), leftAt, inked, dx: last && Math.round(last.left - to.left), dy: last && Math.round(last.top - to.top), dw: last && Math.round(last.width - to.width), glyphs: ink && ink.map((x, i) => Math.round((x - edges[i]) * to.width * 10) / 10) });
+              const landed = { moved, ms: Math.round(performance.now() - t0), leftAt, inked, covered, key: [...words].join(), apart: Math.round(apart), ordered, tipSeen, tipOff: Math.round(tipOff * 10) / 10, tipGone, unmasked, cross, knotHeld, early, under: [...under], dx: last && Math.round(last.left - to.left), dy: last && Math.round(last.top - to.top), dw: last && Math.round(last.width - to.width), glyphs: ink && ink.map((x, i) => Math.round((x - edges[i]) * to.width * 10) / 10) };
+              // The opening is over once the line is drawn. Only then may the 3D scenes be set up.
+              const finish = () => done({ ...landed, knotDrawn: knot(), endAt: Math.round(performance.now()), late: Object.entries(window.__parts()).filter(([, r]) => !r).map(([k]) => k), revealing: c.contains("intro-reveal"), canvases: document.querySelectorAll("canvas").length });
+              addEventListener("intro:end", finish, { once: true });
+              return setTimeout(finish, 3000);
             }
             requestAnimationFrame(tick);
           };
@@ -245,7 +351,7 @@ for (const route of ROUTES) {
         }),
     );
     const end = await state(page);
-    const before3D = await page.evaluate(() => document.querySelectorAll("canvas").length);
+    const before3D = land.canvases;
     const after3D = await scene(page);
     const names = await page.evaluate(() => {
       const tw = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
@@ -253,8 +359,12 @@ for (const route of ROUTES) {
       for (let t; (t = tw.nextNode()); ) if (t.textContent.includes("Syed Abdur Rahman") && t.parentElement.getClientRects().length && !t.parentElement.closest(".sr-only") && t.parentElement.closest("header, #story, [data-intro]")) n++;
       return n;
     });
-    const ok = land.inked === 1 && land.leftAt > 2500 && land.glyphs?.length === 6 && land.glyphs.every((v) => Math.abs(v) <= 1) && start.on && start.cover && start.logo === "hidden" && land.moved && Math.abs(land.dx) <= 3 && Math.abs(land.dy) <= 3 && Math.abs(land.dw) <= 4 && !end.on && !end.cover && end.logo === "visible" && names === 1 && before3D === 0 && after3D && !page.problems.length;
-    check(`opening @${width} ${theme}: the name is written stroke by stroke to the end, lands letter on letter on the signature and leaves one name; 3D is set up only afterwards`, ok, JSON.stringify({ start, land, end, names, before3D, after3D, problems: page.problems }));
+    // Safari starts a dash again part-way along a path of hundreds of straight segments (seen with 420), so a
+    // line drawn in by its dash would appear in several places at once. Curves are dashed as one run.
+    const straights = await page.evaluate(() => Math.max(...[...document.querySelectorAll("#story path.thread, [data-intro] path")].map((p) => (p.getAttribute("d")?.match(/L/g) ?? []).length)));
+    const joined = land.cross && land.cross.from <= 1.5 && land.cross.to <= 1.5 && land.cross.lean <= 0.5 && land.cross.falls && land.cross.top >= 8 && land.cross.seen && land.cross.gone;
+    const ok = land.inked === 1 && land.covered === 1 && land.key === "Figuring" && land.early?.length === 0 && land.under.length === 0 && land.apart >= 20 && land.late?.length === 0 && land.revealing === false && straights < 120 && land.ordered && land.tipSeen > 5 && land.tipOff <= 1 && land.tipGone && land.unmasked && joined && land.leftAt > 3300 && land.knotHeld === 1 && land.knotDrawn < 0.02 && land.glyphs?.length === 6 && land.glyphs.every((v) => Math.abs(v) <= 1) && start.on && start.cover && start.logo === "hidden" && land.moved && Math.abs(land.dx) <= 3 && Math.abs(land.dy) <= 3 && Math.abs(land.dw) <= 4 && !end.on && !end.cover && end.logo === "visible" && names === 1 && before3D === 0 && after3D && !page.problems.length;
+    check(`opening @${width} ${theme}: the pen writes the name piece by piece, in order, its tip on the end of the line, and is gone when the name is whole and its mask is off; then a thread crosses from the end of the last letter into the first point of the line in Act I (straight down, on screen), which waits for it and is then drawn; no part of that line is drawn within 20px of the name's letters; the cover is opaque until then, and the page arrives after it, never where the name still is, with the key word never scrambled; the name lands letter on letter on the signature and leaves one name; 3D is set up only afterwards`, ok, JSON.stringify({ start, land, end, straights, names, before3D, after3D, problems: page.problems }));
     await page.context().close();
   }
   {
@@ -267,6 +377,42 @@ for (const route of ROUTES) {
     const after = await state(page);
     const after3D = await scene(page);
     check("opening can be skipped with a key, and 3D is then set up", before.on && !after.on && !after.cover && after.logo === "visible" && after3D, JSON.stringify({ before, after, after3D }));
+    await page.context().close();
+  }
+  {
+    // Skipped later, once the name has landed and the line is being drawn: the line is complete at once.
+    const page = await open("/", { intro: true, wait: "domcontentloaded" });
+    const knot = () => page.evaluate(() => parseFloat(getComputedStyle(document.querySelector("#story path.thread")).strokeDashoffset));
+    await page.waitForFunction(() => document.documentElement.classList.contains("intro-reveal") && !document.documentElement.classList.contains("intro-out"), null, { timeout: 8000 });
+    await page.waitForTimeout(100);
+    const mid = await knot();
+    await page.keyboard.press("ArrowDown");
+    await page.waitForTimeout(100);
+    const after = await knot();
+    // Everything that was still on its way is in place, and at rest.
+    const late = await page.evaluate(`Object.entries((${parts})()).filter(([, r]) => !r).map(([k]) => k).concat(document.getAnimations().filter((a) => a.animationName && a.playState === "running" && a.effect.getComputedTiming().endTime !== Infinity).map((a) => a.animationName), [...document.documentElement.classList].filter((c) => c === "intro-reveal"))`);
+    const after3D = await scene(page);
+    check("opening skipped while the page is arriving: the line is whole and every part in place at once, and 3D is then set up", mid < 1 && mid > 0.3 && after < 0.001 && !late.length && after3D && !page.problems.length, JSON.stringify({ mid, after, late, after3D, problems: page.problems }));
+    await page.context().close();
+  }
+  {
+    // A window resized, or a phone turned, while it plays: what was measured for the hand-off no longer holds.
+    const page = await open("/", { intro: true, wait: "domcontentloaded" });
+    await page.waitForFunction(() => document.documentElement.classList.contains("lenis") || document.readyState === "complete");
+    await page.waitForTimeout(300);
+    const before = await state(page);
+    await page.setViewportSize({ width: 1440, height: 700 });
+    await page.waitForTimeout(100);
+    const shorter = await state(page);
+    await page.setViewportSize({ width: 1000, height: 700 });
+    await page.waitForTimeout(100);
+    const narrower = await state(page);
+    check("opening carries on when only the height changes, and ends when the width does", before.on && shorter.on && !narrower.on && !narrower.cover && narrower.logo === "visible", JSON.stringify({ before, shorter, narrower }));
+    // Once per session: a reload at the top of the page does not play it again.
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.reload({ waitUntil: "domcontentloaded" });
+    const again = await state(page);
+    check("opening plays once per session: not again on a reload", !again.on && !again.cover && again.logo === "visible", JSON.stringify(again));
     await page.context().close();
   }
   {
@@ -300,32 +446,6 @@ for (const route of ROUTES) {
     const s = await state(page);
     check("no opening when returning to the home page from a case study", !s.on && !s.cover && s.logo === "visible", JSON.stringify(s));
     await page.context().close();
-  }
-  {
-    // The key word: unscrambles once after a normal load, and never with reduced motion.
-    const sample = async (reduced) => {
-      const page = await open("/", { reduced, wait: "domcontentloaded" });
-      const seen = await page.evaluate(
-        () =>
-          new Promise((done) => {
-            const words = new Set();
-            const t0 = performance.now();
-            const tick = () => {
-              const em = document.querySelector("h1 em");
-              if (em) words.add(em.textContent);
-              if (performance.now() - t0 < 1800) requestAnimationFrame(tick);
-              else done([...words]);
-            };
-            tick();
-          }),
-      );
-      const last = await page.textContent("h1 em");
-      await page.context().close();
-      return { seen: seen.length, last };
-    };
-    const moving = await sample(false);
-    const still = await sample(true);
-    check("headline key word unscrambles once, and stays put with reduced motion", moving.seen > 1 && moving.last === "Figuring" && still.seen === 1 && still.last === "Figuring", JSON.stringify({ moving, still }));
   }
 }
 

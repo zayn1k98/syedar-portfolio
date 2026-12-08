@@ -1,43 +1,17 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useRef } from "react";
 import dynamic from "next/dynamic";
 import { useScroll, useTransform } from "motion/react";
 import * as m from "motion/react-m";
-import { LINE_X, features } from "@/config";
+import { LINE_X } from "@/config";
 import { site } from "@/content/site";
-import { useIntroDone, useReduced } from "@/lib/hooks";
-import { linePath } from "@/lib/line";
+import { curved, linePath } from "@/lib/line";
 import { Stage3D } from "@/components/Stage3D";
 import styles from "./ActOne.module.css";
 
 const HeroLine = dynamic(() => import("@/components/three/HeroLine"), { ssr: false });
-const still = linePath();
-
-// The headline in three lines. Together they are `site.tagline`.
-const KEY = "Figuring";
-
-/** The key word arrives as an anagram of itself and sorts into place: it figures itself out. */
-function useUnscramble(word: string, run: boolean) {
-  const [text, setText] = useState(word);
-  useEffect(() => {
-    if (!run) return;
-    let settled = 1; // the capital stays put
-    let timer = 0;
-    const tick = () => {
-      const rest = [...word.slice(settled)];
-      for (let i = rest.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [rest[i], rest[j]] = [rest[j], rest[i]];
-      }
-      setText(word.slice(0, settled) + rest.join(""));
-      if (settled++ < word.length) timer = window.setTimeout(tick, 85);
-    };
-    timer = window.setTimeout(tick, 0);
-    return () => clearTimeout(timer);
-  }, [word, run]);
-  return text;
-}
+const still = curved(linePath()); // curves, or Safari breaks the dash it is drawn in by
 
 export function ActOne() {
   const ref = useRef<HTMLElement>(null);
@@ -47,9 +21,6 @@ export function ActOne() {
   const progress = useTransform(scrollYProgress, [0, 0.85], [0, 1], { clamp: true });
   // The invitation to scroll has done its job once scrolling starts.
   const cue = useTransform(scrollYProgress, [0, 0.1], [1, 0], { clamp: true });
-  const introDone = useIntroDone();
-  const reduced = useReduced();
-  const key = useUnscramble(KEY, introDone && !reduced && features.motion);
 
   return (
     <section
@@ -74,7 +45,7 @@ export function ActOne() {
             <span className="meta">
               <span className="sr-only">{site.name}, </span>Portfolio<span className="sr-only">. </span>
             </span>
-            {/* Read as one sentence; the three set lines are decoration over it. */}
+            {/* Read as one sentence (`site.tagline`); the three set lines are decoration over it. */}
             <span className="sr-only">{site.tagline}</span>
             <span className={styles.display} aria-hidden>
               <span className={styles.line}>
@@ -82,7 +53,7 @@ export function ActOne() {
               </span>
               <span className={styles.line} style={{ "--i": 1 } as React.CSSProperties}>
                 <span>
-                  <em className={styles.key}>{key}</em>
+                  <em className={styles.key}>Figuring</em>
                 </span>
               </span>
               <span className={styles.line} style={{ "--i": 2 } as React.CSSProperties}>

@@ -1,0 +1,59 @@
+/* The signature as paths (see Signature.tsx). It takes the width it is given; the swashes reach past its box. */
+.signature {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.letters {
+  fill: currentColor;
+}
+
+/* The pen's strokes, in the mask: white uncovers. None is painted before script draws it (src/lib/handwriting.ts). */
+.pen path {
+  fill: none;
+  stroke: #fff;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  visibility: hidden;
+}
+
+/* The pen's tip, sized by the type it writes but never under 4px across, so a phone shows it too.
+   Script moves it. If script is slow to arrive, it shows first, raised over where the writing will begin. */
+.tip {
+  fill: none;
+  stroke: var(--accent);
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+  stroke-width: max(4px, 0.04em);
+  opacity: 0;
+  animation: poised 300ms ease-out 400ms forwards;
+}
+
+@keyframes poised {
+  to {
+    opacity: 0.35;
+  }
+}
+
+/* Written, or not to be written: the letters as they are, and no pen. */
+.signature[data-written] .letters,
+:global(html:not(.js)) .letters {
+  mask: none;
+}
+
+.signature[data-written] .tip,
+:global(html:not(.js)) .tip {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .letters {
+    mask: none;
+  }
+
+  .tip {
+    display: none;
+  }
+}

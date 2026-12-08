@@ -85,8 +85,8 @@ export function Nav() {
         </ActLink>
         <nav aria-label="Primary" className={styles.primary}>
           <ul>
-            {navOrder.map((id) => (
-              <li key={id}>
+            {navOrder.map((id, i) => (
+              <li key={id} style={{ "--i": i } as React.CSSProperties}>
                 <ActLink id={id} className="link">
                   {acts.find((a) => a.id === id)!.nav}
                 </ActLink>

@@ -70,6 +70,8 @@ export const themeScript =
   `(function(){var d=document.documentElement;d.classList.add("js");try{var t=localStorage.getItem("theme");` +
   `if(t!=="light"&&t!=="dark")t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";` +
   `d.dataset.theme=t}catch(e){d.dataset.theme="light"}` +
-  // The opening plays on a full load of the home page: not on a deep link, not with motion off.
+  // The opening plays on a full load of the home page: not on a deep link, not with motion off, and once
+  // per session (a reload does not repeat it; a browser that keeps no session storage sees it each time).
   `try{if(location.pathname==="/"&&!location.hash&&!window.__noIntro&&!d.classList.contains("no-motion")` +
-  `&&!matchMedia("(prefers-reduced-motion: reduce)").matches)d.classList.add("intro")}catch(e){}})()`;
+  `&&!matchMedia("(prefers-reduced-motion: reduce)").matches){var s;try{s=sessionStorage.getItem("intro");` +
+  `sessionStorage.setItem("intro","1")}catch(e){}if(!s)d.classList.add("intro")}}catch(e){}})()`;

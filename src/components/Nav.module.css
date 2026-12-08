@@ -142,6 +142,21 @@
   }
 }
 
+/* After the opening the rest of the header arrives as the name lands in it, one item after the other, and
+   the chapter index with it (timings: Intro.tsx). Only while "intro-reveal" is on <html>: these come and go
+   with the breakpoints, and must not arrive again each time they do. */
+:global(html.intro-reveal) .primary li,
+:global(html.intro-reveal) .header .theme,
+:global(html.intro-reveal) .chapters {
+  animation: arrive var(--dur-m) var(--ease-out) calc(var(--intro-nav) + var(--i, 4) * 60ms) both;
+}
+
+@keyframes arrive {
+  from {
+    opacity: 0;
+  }
+}
+
 /* ---------- Chapter index (desktop) ---------- */
 
 /* Each mark carries its name above it, set small enough to stay inside the page margin,
@@ -261,6 +276,16 @@
     background: var(--surface);
     border-top: 1px solid var(--rule);
     font-size: var(--t-small);
+  }
+
+  :global(html.intro-reveal) .bar {
+    animation: lift var(--dur-m) var(--ease-out) var(--intro-nav) both;
+  }
+
+  @keyframes lift {
+    from {
+      transform: translateY(100%);
+    }
   }
 
   .where {

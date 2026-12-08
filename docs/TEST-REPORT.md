@@ -51,6 +51,10 @@ The one bad run had a single long task in the framework's script as the page bec
 
 The largest element Lighthouse now reports is the sentence under the headline, painted beneath the cover. The traced strokes add to the home page's HTML: it is 103 KB, 24.7 KB as transferred (86 KB and 21.0 KB before the strokes). JavaScript for the home page on a phone is 210 KB (206 before).
 
+**After the opening was changed to a pen writing the name** (see "The pen opening" below), the home page was run five times on mobile and five on desktop, performance only, and three times each again on the build that ships (three small changes later: the mask's margin on coarse screens, the hairline climbs, and the late-script case in known issue 14): 100 every time. Mobile LCP 1.06 to 1.07 s, CLS 0, TBT 8 to 16 ms. Desktop LCP 0.29 s, CLS 0, TBT 0 ms. The largest element is still the sentence under the headline on mobile and a line of the headline on desktop.
+
+**It did not start there.** The first build of the pen handed the signature to the opening from the server, which put its paths in the page twice (once as markup, once in the data the framework sends for the same markup): the document was 46.7 KB as transferred, against 27.1 KB before, and LCP was 1.21 s on mobile in five runs of five and 0.33 s on desktop, with the score still 100. The signature is now rendered inside the opening's own component, so its paths are in the document once and in a script file once. The document is 32.4 KB gzip (32,414 bytes; Lighthouse, which counts the headers, says 32.8) and LCP is back where it was. JavaScript for the home page on a phone is 246 KB (see below).
+
 **The portrait.** It is served by the framework's image route at the size the screen needs: 29 KB on the emulated phone and 10 KB at the desktop preset's width, from a 468 KB source file. It reserves its space (CLS stayed 0) and is not loaded until it nears the screen.
 
 From iteration 2, still true: each 3D scene draws its first frame in a task of its own, 200 ms after set-up, so it does not lengthen the start-up task.
@@ -66,10 +70,11 @@ What these numbers do not cover:
 
 | What | Size |
 |---|---|
-| JavaScript transferred for the home page on a phone (Lighthouse) | 206 KB |
-| JavaScript transferred for a case study on a phone (Lighthouse) | 217 KB |
+| JavaScript transferred for the home page on a phone (Lighthouse) | 246 KB |
+| JavaScript transferred for a case study on a phone (Lighthouse; not measured again since iteration 3) | 217 KB |
+| of the home page's 246 KB, the opening's file: GSAP's core (28.5 KB gzip by itself), the signature's outlines and strokes (11.2 KB) and the opening's own code. Home page only | 47.9 KB gzip |
 | Fonts, five files (the script face for the signature is 28 KB of this) | 110 KB |
-| Extra JavaScript on desktop only (3D and smooth scrolling): desktop home total 466 KB, less the 206 KB above | about 260 KB |
+| Extra JavaScript on desktop only (3D and smooth scrolling): desktop home total 466 KB, less 206 KB for the rest, both measured before the pen opening | about 260 KB |
 | of which the main 3D file (three.js, React Three Fiber, drei) | 241 KB gzip (199 KB with Brotli), 923 KB uncompressed |
 
 **The 3D code is over the 200 KB gzip budget, by about 40 KB for the main file.** The brief allowed this with a justification:
@@ -185,17 +190,79 @@ Limits of this measurement:
 Light: background `#F4F0E7`, surface `#ECE7DB`, raised `#E3DDCF`, ink `#1C1B19`, muted `#5F5B53`, accent `#2242C7`.
 Dark: background `#0C0D10`, surface `#131519`, raised `#1A1D22`, ink `#ECEAE5`, muted `#9EA2A9`, accent `#7AA2FF`.
 
+## The pen opening
+
+The opening was changed again: a fountain pen now writes the name, and the thread begins where the pen stops. The writing is one GSAP timeline (`src/lib/handwriting.ts`) over an SVG of the typeface's own outlines (`src/components/Signature.tsx`). The work was conditional on showing first that the letters could be turned into paths without changing the typography. What was established, and what was measured on the build that ships:
+
+**The letters are the typeface's own.**
+
+- They are not traced or redrawn. Each letter's outline is read out of the font file the site serves (Pinyon Script, by `fontkit`; the name sets as one glyph per letter, with no ligatures) and placed where the browser places that letter as text. The font's own positions and the browser's agree to within 0.75 of a font unit (of 2,048 to the em), or the tracer stops.
+- Drawn at 320 px type over the browser's own drawing of the name and compared pixel by pixel, 308 of 99,659 inked pixels differ (0.31%). Every one is on an edge, where the two renderers round differently; none is inside or outside a letter. The tracer repeats the comparison on every run and stops on a difference away from an edge.
+- At the sizes it is shown (42 and 43 px type at phone width, 136 px at 1440 px; device pixel ratio 1 and 2; both themes; Chrome and WebKit: 24 cases) the outlines' total ink is within 0.8% of the live text's. Enlarged side by side, I could not tell them apart.
+- When the written name lands on the header's signature, which is live text, its box is on the signature's to the pixel in both engines, and the first and last letter of each word are 0 px off the signature's own letters in Chrome and at most 0.9 px off in WebKit (which sets the header's text a little differently from Chrome; the same figure as with the thread opening).
+
+**The pen covers them, in order.**
+
+- The pen's path is the centre line of the letters (the name's ink at 320 px, thinned to a line one pixel wide). The route along it is set down by hand as waypoints, in the order and direction of writing: 11 strokes, cut into 136 pieces where the line changes weight, 11,843 units of line in a box 2,631 wide.
+- Drawn in full, the strokes leave 0 of the 99,659 inked pixels uncovered. The tracer stops if any is.
+- Replayed in order, 2.81% of the ink shows more than a fifth of the type's size of pen travel before the pen reaches it. This is at crossings, where the first stroke through uncovers what it overlaps of the second. The tracer stops above 3.5%. The figure is for the strokes as traced, which is how they are drawn on every screen but a coarse small one (see below); it was not measured where they are widened.
+- The order and direction were judged by eye: from the tracer's picture of the ink coloured by when it shows, and from frames stepped through the timeline (the page's clock held and advanced by hand) at 1440 and 390 px in Chrome and WebKit. `npm run qa` now checks, every frame, that no piece shows before every piece ahead of it is whole, and that the tip sits on the end of the line (0 px off in both runs).
+
+**Nothing changes when the mask comes off.** At the hand-off, just under half a second after the last stroke, the mask is removed, so what is left is the plain signature. That swap was a fault first, found by comparing the frame before with the frame after:
+
+- On a plain (1x) screen at phone width in Chrome the name was 8 to 13% lighter under the mask (92% of its final ink at 390 px, 87% at 320 px), so it thickened at the end of the writing. At that size a stroke of the mask reaches about half a screen pixel past the ink, and its soft edge falls on the letter's own. In WebKit the loss was 1 to 2%; at device pixel ratio 2 and 3, and from tablet width up, 1.5% or less in both.
+- The strokes are now widened where that happens, until they clear the ink by 1.25 of the screen's own pixels on each side (`MARGIN` in `handwriting.ts`). A phone's 2x or 3x screen needs little or none of it, and from tablet width up nothing is widened, so there the strokes are as traced.
+- **That fix was a fault first too.** Counted in CSS pixels, it widened every stroke at phone width, the pen's pressure-free climbs up the stems included, and the stems of the d and the h arrived whole on the way up instead of as a hairline that the stroke back down then shades. Found by stepping to the frame where the pen reaches the top of each stem and looking, with the strokes as the page drew them and as traced. The margin is now counted in device pixels, and the climbs (marked `soft` in the data) are never widened: the same frames (Chrome at 390 px at 1x, 2x and 3x and at 320 px at 1x and 2x; WebKit at 390 px at 1x and 3x) show a hairline in every case.
+- Measured again at 320, 390, 768, 1024 and 1440 px, at device pixel ratios 1 to 3, in both engines (20 cases): under its mask the name has 99.1 to 100.0% of its final ink in Chrome and 100.0% in WebKit.
+- **One difference is the test browser's, not the page's.** Headless Chrome set to imitate a 2x or 3x phone draws the name softer under any mask, a plain white rectangle included, than without one: 7 to 19% of the ink apart pixel by pixel with the total unchanged, and still 6 to 11% apart averaged down to CSS pixels, which would show as the name sharpening when the last stroke lands. In a real Chrome window on this Mac's 2x display, 500 px wide, it is not there (0.2% apart). No hint tried in CSS changed the imitation. A real phone was not tried.
+
+**How long it is, and how smooth.**
+
+- **Length**, from navigation, three loads each at 1440 and 390 px: first ink at 0.22 to 0.23 s in Chrome (0.22 to 0.32 s in WebKit), the hand-off at 3.86 s (3.86 to 3.96 s), and the last part of the page in place at 5.44 to 5.45 s (5.44 to 5.54 s). The writing is 3.2 s of it, then a fifth of a second for the tip to go and a quarter for the name to rest.
+- **Frames**, in headless Chrome at 60 Hz, device pixel ratio 2, dark theme: six loads (1440 x 900 twice and 390 x 844 once as they are; 1440 x 900 once and 390 x 844 twice with the processor slowed 4x). In every one the writing was 215 or 216 frames with none late and the longest gap 16.8 ms, and the move and arrival 95 or 96 frames with none late. The only main-thread tasks over 50 ms were one at about 120 ms after navigation in the slowed runs (56 to 59 ms, before the first ink) and one after the opening had ended (99 ms, the 3D set-up). The pen touches at most one stroke's pieces a frame, and reads nothing back from the page but one point for the tip. The earlier table under "The opening's own smoothness" is of the version before, in a real window at 120 Hz; the pen was not measured that way.
+- **When the page stalls, the pen waits.** With the main thread blocked for 300 ms one second into a load, the pen is behind for that long and catches up in one step (8 pieces at once), and the opening ends when it would have. Blocked for 700 ms, it picks up where it stopped and the opening ends 0.65 s later: GSAP holds its clock back after any gap over half a second, so a long stall costs time and not a jump.
+- **On a slow connection the writing waits for script.** At phone size with the processor slowed 4x and the network held to slow 4G (three loads): the cover is up at 1.0 s, the first ink comes at 2.54 to 2.55 s, and the hand-off at 6.17 to 6.19 s. Unthrottled the first ink is at 0.2 s. (These loads and the frame counts above were measured one change before the last, which added a single look at the cover as the opening starts.) The pen's tip is drawn by CSS alone and waits over the first stroke from 0.4 s after the cover is up, so the screen is not empty for that second and a half.
+
+**Weight.** The document is 32.4 KB gzip (27.1 KB with the thread opening) and the opening's script file is 47.9 KB gzip, of which GSAP's core is 28.5 KB and the signature's paths 11.2 KB. Lighthouse is 100 on mobile and desktop with LCP unchanged; see "Lighthouse" for the build where it was not.
+
+**What went.** The tracer no longer finds a route by itself: its walker chose the smoothest way through each junction, which is not always the way a hand goes (it drew the capital S from its lower curl upwards). The thin thread that ran ahead of the ink inside the name, and the old wipe kept as a fallback, are removed with it.
+
+**Under `next dev`**, where React runs every effect twice, the home page was loaded twice in each engine: the name was written once, in order (no piece ahead of its turn on any of about 330 frames, the ink never going back), to its ordinary end at 5.6 to 5.7 s, and the console had no error and no hydration warning (only the stylesheet notice in known issue 7 and a deprecation notice from three.js).
+
+Not done: no run on a real iPhone or in Safari itself; nothing in a real window at 120 Hz; script failing part-way through the writing. Recordings of the pen opening are in `recordings/` (not committed), named `pen-*.webm`: desktop dark and light and phone light in Chrome, desktop dark and phone light in WebKit, and desktop dark at quarter speed. They are 25 frames a second, so they show the order and the pacing, not the smoothness. The `opening-*.webm` files beside them are of the thread opening.
+
+## The thread opening
+
+(The version before the pen. The thread's crossing, the page's arrival and the two WebKit fixes below are unchanged and still hold; the length, the Lighthouse figures and the document's size are that build's.)
+
+The opening was reworked so that one thread writes the name, leaves its last letter, crosses the screen and becomes the line in Act I, with the page arriving in order behind the name. What was measured on that build:
+
+- **Lighthouse, home page, five runs each:** mobile 100 every run (LCP 1.06 s, CLS 0, TBT 8 to 10 ms); desktop 100 every run (LCP 0.29 s, CLS 0, TBT 0 ms). The five-and-five baseline taken before the rework was also 100 and 100 with the same LCP. The cover stays opaque while the name is written, with the page painted beneath it, and the page's parts are only held back from the hand-off on, which is why LCP did not move. The home page's HTML is 27.1 KB as transferred (23.6 KB before).
+- **Length:** 3.45 to 3.50 s from navigation to the last part of the page being in place (the writing is 1.75 s of it). The plan said about 3.6 s.
+- **No line crosses the name.** The name's letters (the pen strokes they were traced as, moved and scaled with the name) were followed frame by frame against the part of the line in Act I drawn so far, at ten sizes (1440 x 900, 1366 x 650, 1280 x 720, 1024 x 600, 1024 x 768, 768 x 1024, 800 x 400, 667 x 375, 390 x 844, 360 x 640), in Chrome and at five of them in WebKit. The least distance is 29 px (360 x 640), 83 px at 390 x 844, and over 200 px at every size from 667 px wide up. **This was a fault first:** with the name easing in and out of its move, it was still passing through the top of the line when the thread got there, and touched it at 390 and 360 px wide (3 px apart at 768 x 1024). The name now leaves at once and settles slowly (the site's ease-out), so it is past that place before the thread arrives. The thread's own crossing comes no nearer than 10 px to the letters after its first tenth (it leaves from the last letter, so it starts on it). A check now holds the line to 20 px from the letters at 1440 and 390 px.
+- **When the page may appear:** the name's box is clear of the "Portfolio" label, the last thing it passes, between 140 and 391 ms after the hand-off; the label and the headline's first line start at 460 ms, as the thread reaches the line.
+- **Short windows:** the line's first point used to sit behind the header on laptop windows under about 800 px tall. The form now never starts less than 32 px below the header and steps down a size on short windows. Looked at, on the final build, at 1366 x 650, 1024 x 600, 800 x 400 and 667 x 375, and at 390 x 844 and 360 x 640.
+
+Two faults were found in WebKit (Playwright's build of Safari's engine; not seen in Safari itself, which was not run) by looking at frames. The checks, which read computed styles, saw nothing wrong in either case:
+
+- **The name sometimes did not move to the header at all** (2 runs in 5): it sat at the centre, then was cut to the signature. The move was a CSS transition declared in the same style change as the value it carried. Why that did not always start was not found. The move is now a script animation, and the landing waits for it to finish instead of for a timer: 12 runs in 12 after the change.
+- **The line in Act I was drawn in several places at once.** Its path was 420 points joined by straight segments, and the dash it is drawn in by started again at the 127th, 254th and 381st segment. (A cut-down path of 140 points was dashed correctly, so the limit is not simply 127.) This was there before the rework, since the line has always been drawn in by its dash, but it showed for under a second. The same 420 points are now joined by curves, which are dashed as one run: at five dash offsets the painted stretch, read off screenshots along the path, is the same in both engines. A check now fails if the line, or any stroke of the opening, has 120 straight segments or more.
+
+Recordings of the opening on the final build, made with the test browsers, are in `recordings/` (not committed): desktop dark at full and at quarter speed, desktop light, and desktop and phone size in WebKit.
+
+Not done: no run on a real iPhone or in Safari itself; nothing at 120 Hz in a real window; the opening was not run under `next dev`; the 7-second CSS fallback was again not exercised.
+
 ## Automated checks
 
 `npm run qa` drives a browser through the production build.
 
 | Browser | Result |
 |---|---|
-| Chrome 158 | **85 of 85 pass** |
-| WebKit 27.2 (Safari's engine, run with `BROWSER=webkit`) | **85 of 85 pass** |
+| Chrome 158 | **87 of 87 pass** |
+| WebKit 27.2 (Safari's engine, run with `BROWSER=webkit`) | **87 of 87 pass** |
 | Firefox | **Not tested.** Playwright's Firefox build would not start on this machine. |
 
-Both runs are on the build that ships (run again after the last change to the opening). Nine checks are new in iteration 3 (the opening, the headline, the Act IV drawing, and where a page opens). The script turns the opening off for every other check, because it covers the home page for about three seconds.
+Both runs are on the build with the pen opening (see "The pen opening" above), the last of six full runs in Chrome and four in WebKit as that build changed. All were 87 of 87 but one Chrome run, in which the check "a link clicked while the page is still gliding" timed out waiting for the next page; it passed in the run straight after and in the four since, and has nothing of the opening in it. Nine checks were new in iteration 3 (the opening, the headline, the Act IV drawing, and where a page opens); the thread opening replaced one and added three; the pen opening rewrote the opening's own check and added none. The script turns the opening off for every other check, because it covers the home page for about four seconds. Inside its own check the opening's hand-off comes 0.7 to 1.3 s later than in a plain load (see the next point under "The pen opening": the check's reading of the page stalls it as it starts, and the pen waits).
 
 Found while adding them:
 
@@ -228,7 +295,7 @@ All 50 pass in both browsers. Outside the script, the five routes were also chec
 
 After iteration 3 (three-line headline) the first screen was measured at thirteen sizes with the opening off, before the last changes: no overflow at any. After them it was measured again at 1024 x 600, 1024 x 768, 1280 x 640 and 1366 x 768. At 1280 x 640 the cue starts 13 px below the facts line; at 1024 x 600 it is hidden (see above); at the other two there is over 20 px between them. The closing curve and the footer were looked at at 360, 390 and 1440 px on the development server and at 768 and 1024 px on the production build (before the last three changes, none of which touches the footer): the curve no longer crosses the footer's text on phones (it did at first, and now ends higher there). The first attempt did overflow by 6 px at 320 (the larger signature beside the theme button); the header gap was reduced there.
 
-### Behaviour (35 checks)
+### Behaviour (37 checks)
 
 | Check | Result |
 |---|---|
@@ -246,12 +313,14 @@ After iteration 3 (three-line headline) the first screen was measured at thirtee
 | Contact is one action away from inside a case study | Pass |
 | Opening a case study lands at the top; Back returns to the same scroll position | Pass |
 | A link clicked while the page is still gliding opens the next case study at the top and it stays there (scroll position read eight times over 1.2 s: all 0) | Pass |
-| The opening, at 1440 px dark and 390 px light: the name is written with the signature hidden; every one of the 36 strokes has been drawn before it moves; the move starts no earlier than 2.5 s in (on the build that ships: 3.07 to 3.10 s in both browsers); it lands on the signature within 1 px, and the first and last letter of each written word sit on the signature's own letters (0 px off in Chrome, at most 0.9 px in WebKit); afterwards the cover is gone and exactly one name is visible; no 3D canvas exists until the opening has ended, and on desktop one follows within 4 s (2 checks) | Pass |
+| The opening, at 1440 px dark and 390 px light: the name is written with the signature hidden and the cover opaque; on every frame no piece of a stroke shows before every piece ahead of it is whole, and the pen's tip sits on the end of the line (0 px off in both engines); when the name is whole the tip is gone and the mask is off the letters; the hand-off comes no earlier than 3.3 s in; the thread's crossing starts at the end of the last stroke and ends on the first point of the line in Act I, arriving straight down and staying on screen; that line is undrawn until then, never drawn within 20 px of the name's letters, and whole at the end; nothing of the page shows at the hand-off, and no part of it ever shows where the name still is; the key word only ever reads "Figuring"; the name lands on the signature within 1 px, and the first and last letter of each written word sit on the signature's own letters (0 px off in Chrome, at most 0.9 px in WebKit); afterwards the cover is gone and exactly one name is visible; no 3D canvas exists until the opening has ended, and on desktop one follows within 4 s (2 checks) | Pass |
 | The opening ends at once on a key press, and the 3D scenes are then set up | Pass |
+| Skipped later, while the page is arriving: the line is whole and every part in place at once, with nothing left running | Pass |
+| The opening carries on when only the window's height changes, and ends when its width does | Pass |
+| The opening plays once per session: not again on a reload | Pass |
 | No opening with reduced motion, on a link into the middle of the page (`/#work`), or on a case study | Pass |
 | No opening over a home page reloaded part-way down (the page is back at its place, about 3,000 px down, with the cover gone, one second after the reload) | Pass |
 | No opening when returning to the home page from a case study by the header's signature | Pass |
-| The headline's key word shows more than one arrangement of letters in its first 1.8 s and ends as "Figuring"; with reduced motion it only ever reads "Figuring" | Pass |
 | Act IV at 390 px: eleven dots travel their paths and none is parked at its drawing's corner (which is where a browser without `offset-path` would leave them); choosing "Backend" lights its seven parts where "Interface" lit four; with reduced motion there are no dots | Pass |
 | Skip link is the first tab stop, moves focus into the content, and the focus ring is visible | Pass |
 | Mobile sheet opens, every target is at least 44 px, it navigates and closes | Pass |
@@ -269,7 +338,7 @@ With the system "reduce motion" setting on (checked by the script, and by eye):
 - Smooth scrolling is off.
 - The opening is one screen tall instead of a pinned scroll.
 - The line is fully drawn. No element is clipped or dimmed waiting for an animation, the headline included. The scroll cue is visible and its line is still.
-- The opening does not play, and the key word in the headline does not unscramble (iteration 3).
+- The opening does not play.
 - The travelling dots in the Act IV drawings are hidden. The drawings are complete without them.
 - The route cross-fade has a duration of 0 (measured: 420 ms normally, 0 ms reduced).
 
@@ -305,10 +374,10 @@ Run again after iteration 3. Built once with `three: false` and `motion: false` 
 10. **The favicon does not match the new logo.** It is still the drawn "S" from iteration 1, because a script letter is unreadable at 16 px.
 11. **On screens narrower than 640 px there is no "Begin" cue.** The bar at the bottom of the screen names the current act and opens the list of acts.
 12. **Firefox is untested**, as above.
-13. **The opening plays on every full load of the home page**, not once per visitor. It lasts about 3.9 seconds (measured: 3.88 to 3.94 s; it was 3.4 s as a wipe) and any key, click, tap or scroll ends it. It does not play on case studies, on links into the middle of the page, or when moving back to the home page from a case study. Say if you would rather it played once per session.
-14. **If script fails after the opening has started**, the cover lifts by itself after 7 seconds (a CSS fallback). That path was written but not exercised.
-15. **The opening was checked in Chrome and WebKit only**, at 1440 and 390 px, by looking at frames taken every 250 ms and by the checks above. Frames show what is drawn and in what order; how the motion feels at full speed is for Syed to judge. If the script typeface arrives late on a slow connection, the first strokes uncover nothing until it does. Not tried on a throttled network.
-16. **The pen strokes belong to one name in one typeface.** If the name or the script face changes, run `npm run trace:signature` with the site running. Until then the opening falls back to the earlier wipe. That fallback is the old code, kept; it was not run again after this change.
-17. **Safari sets the written name without kerning** (it ignores kerning in SVG text). Each word is therefore placed at its measured position and width, which keeps every letter within 1 px of the signature when the two swap.
+13. **The opening plays once per browser session**, on a full load of the home page. A reload does not repeat it; a new tab or window does. It lasts about 5.5 seconds, of which the writing is 3.2 (measured from navigation to the last part of the page in place: 5.44 to 5.45 s in Chrome, 5.44 to 5.54 s in WebKit) and any key, click, tap or scroll ends it, as does a change of the window's width. It does not play on case studies, on links into the middle of the page, or when moving back to the home page from a case study.
+14. **If the page's script never starts**, the cover lifts by itself after 7 seconds (a CSS fallback), with the pen's tip waiting on it until then. Once script has started it ends the opening itself and switches that fallback off, so that a slow phone does not have the cover lifted in the middle of the name. Both were exercised at phone width in Chrome and WebKit: with script blocked, the tip is waiting at 1.5 s and the page is there, with the header's signature, at 7.7 s; with script held back 4.5 s, at 7.6 s the cover is still up with the pen at the m of "Rahman" and the header's signature out of sight under it, and the opening ends in the ordinary way at 10 s. **With script held back 8 s, past the fallback, the first build of this brought the cover back** over the page the reader had had since 7 s and played the opening on it (seen on the slow 3G profile, where script arrived at 9.5 s). Script now looks first: if CSS has already lifted the cover, the opening is simply over. Checked in both engines: the page is there at 7.6 s and stays, with no cover and nothing written, at 9, 10.5 and 12.5 s. If script stopped part-way through the writing, nothing would lift the cover. That was not exercised.
+15. **The opening was checked in Chrome and WebKit only**, at 1440 and 390 px, by the checks above and by looking at frames stepped through the writing. Frames show what is drawn and in what order; how the motion feels at full speed is for Syed to judge. **A late typeface still shows.** The written letters are paths and need no font, but the box they are drawn in is held open by hidden text in the script face, so that it is exactly the header signature's box. With that font held back 2.5 s at phone width, the name was written 6 to 7% small (330 px wide instead of 353) and stepped to its size when the font landed, in both engines. The font is preloaded, and on the slow profiles tried it was in long before the pen started: the name's box had its final width by 0.9 to 1.0 s against first ink at 2.4 to 2.6 s (processor slowed 4x, slow 4G), by 3.6 s against the script's arrival at 9.5 s (slow 3G), and from the first frame on a fast network with the processor slowed 6x. Not changed.
+16. **The pen's route belongs to one name in one typeface, and is set down by hand.** If the name or the script face changes, `npm run trace:signature` stops and asks for a route (waypoints in `ROUTES` in the script). Until one is given the opening shows the name for a second without writing it, then carries on. That path is short and was read, not run.
+17. **Where two strokes cross, a sliver of the later one shows early.** The strokes are a mask over the letters, so the first stroke through a crossing uncovers what it overlaps of the second. Measured by the tracer: 2.8% of the ink shows more than a fifth of the type's size of pen travel before the pen reaches it (it stops above 3.5%). It reads as the strokes touching.
 18. **One mobile Lighthouse run of seven scored 75**, from a single stall I could not reproduce. See "Lighthouse". The three runs on the build that ships were all 100.
 19. **On desktop the 3D knot now replaces the drawn one about half a second after the opening ends**, not under the cover as before. It is a quarter-second cross-fade between two knots of the same shape, and one or two frames are late just before it (53 to 125 ms). See "The opening's own smoothness". Phones never load the 3D scenes.
