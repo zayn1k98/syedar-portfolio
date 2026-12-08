@@ -253,6 +253,13 @@ for (const route of ROUTES) {
           let early = null;
           const under = new Set();
           const words = new Set();
+          // "No line crosses the name": the least distance, in px, from the name's letters (the pen strokes
+          // they were traced as, moved and scaled with the name) to the part of the line in Act I drawn so far.
+          const svg = name.querySelector("svg");
+          const letters = [...document.querySelectorAll("#intro-ink path")].flatMap((p) => (p.getAttribute("d") ?? "").slice(1).split("L").map((xy) => xy.split(" ").map(Number))).filter((q) => q.length === 2);
+          const line = document.querySelector("#story path.thread");
+          const lineAt = Array.from({ length: 1501 }, (_, i) => line.getPointAtLength((line.getTotalLength() * i) / 1500).matrixTransform(line.getScreenCTM()));
+          let apart = Infinity;
           // How much of the line in Act I is still to be drawn: 1 is none of it, 0 is all of it.
           const knot = () => parseFloat(getComputedStyle(document.querySelector("#story path.thread")).strokeDashoffset);
           const t0 = performance.now();
@@ -278,6 +285,13 @@ for (const route of ROUTES) {
               // is (its box and its letters' own boxes, which the swashes reach into).
               const seen = Object.entries(window.__parts()).filter(([, r]) => r);
               early ??= seen.map(([k]) => k);
+              const m = svg.getScreenCTM();
+              const drawnTo = Math.round((1 - knot()) * 1500);
+              if (drawnTo > 0)
+                for (const [x, y] of letters) {
+                  const q = new DOMPoint(x, y).matrixTransform(m);
+                  for (let i = 0; i <= drawnTo; i++) apart = Math.min(apart, Math.hypot(lineAt[i].x - q.x, lineAt[i].y - q.y));
+                }
               for (const box of [name, ...document.querySelectorAll("[data-intro] text")].map((el) => el.getBoundingClientRect()))
                 for (const [k, r] of seen) if (Math.min(box.right, r.right) - Math.max(box.left, r.left) > 1 && Math.min(box.bottom, r.bottom) - Math.max(box.top, r.top) > 1) under.add(k);
               const [legHead, legTail] = document.querySelectorAll("#intro-leg path");
@@ -305,7 +319,7 @@ for (const route of ROUTES) {
               const to = logo.getBoundingClientRect();
               const edges = signed();
               // `glyphs`: how far, in px at the signature's size, the first and last letter of each written word are from the signature's own.
-              const landed = { moved, ms: Math.round(performance.now() - t0), leftAt, inked, covered, key: [...words].join(), threadSeen, threadLeft, cross, knotHeld, early, under: [...under], dx: last && Math.round(last.left - to.left), dy: last && Math.round(last.top - to.top), dw: last && Math.round(last.width - to.width), glyphs: ink && ink.map((x, i) => Math.round((x - edges[i]) * to.width * 10) / 10) };
+              const landed = { moved, ms: Math.round(performance.now() - t0), leftAt, inked, covered, key: [...words].join(), apart: Math.round(apart), threadSeen, threadLeft, cross, knotHeld, early, under: [...under], dx: last && Math.round(last.left - to.left), dy: last && Math.round(last.top - to.top), dw: last && Math.round(last.width - to.width), glyphs: ink && ink.map((x, i) => Math.round((x - edges[i]) * to.width * 10) / 10) };
               // The opening is over once the line is drawn. Only then may the 3D scenes be set up.
               const finish = () => done({ ...landed, knotDrawn: knot(), endAt: Math.round(performance.now()), late: Object.entries(window.__parts()).filter(([, r]) => !r).map(([k]) => k), revealing: c.contains("intro-reveal"), canvases: document.querySelectorAll("canvas").length });
               addEventListener("intro:end", finish, { once: true });
@@ -329,8 +343,8 @@ for (const route of ROUTES) {
     // line drawn in by its dash would appear in several places at once. Curves are dashed as one run.
     const straights = await page.evaluate(() => Math.max(...[...document.querySelectorAll("#story path.thread, [data-intro] path")].map((p) => (p.getAttribute("d")?.match(/L/g) ?? []).length)));
     const joined = land.cross && land.cross.from <= 1.5 && land.cross.to <= 1.5 && land.cross.lean <= 0.5 && land.cross.falls && land.cross.top >= 8 && land.cross.seen && land.cross.gone;
-    const ok = land.inked === 1 && land.covered === 1 && land.key === "Figuring" && land.early?.length === 0 && land.under.length === 0 && land.late?.length === 0 && land.revealing === false && straights < 120 && land.threadSeen > 0 && land.threadLeft === 0 && joined && land.leftAt > 1750 && land.knotHeld === 1 && land.knotDrawn < 0.02 && land.glyphs?.length === 6 && land.glyphs.every((v) => Math.abs(v) <= 1) && start.on && start.cover && start.logo === "hidden" && land.moved && Math.abs(land.dx) <= 3 && Math.abs(land.dy) <= 3 && Math.abs(land.dw) <= 4 && !end.on && !end.cover && end.logo === "visible" && names === 1 && before3D === 0 && after3D && !page.problems.length;
-    check(`opening @${width} ${theme}: the thread writes the name stroke by stroke and leaves nothing of itself on it, then crosses from the end of the last letter into the first point of the line in Act I (straight down, on screen), which waits for it and is then drawn; the cover is opaque until then, and the page arrives after it, never where the name still is, with the key word never scrambled; the name lands letter on letter on the signature and leaves one name; 3D is set up only afterwards`, ok, JSON.stringify({ start, land, end, straights, names, before3D, after3D, problems: page.problems }));
+    const ok = land.inked === 1 && land.covered === 1 && land.key === "Figuring" && land.early?.length === 0 && land.under.length === 0 && land.apart >= 20 && land.late?.length === 0 && land.revealing === false && straights < 120 && land.threadSeen > 0 && land.threadLeft === 0 && joined && land.leftAt > 1750 && land.knotHeld === 1 && land.knotDrawn < 0.02 && land.glyphs?.length === 6 && land.glyphs.every((v) => Math.abs(v) <= 1) && start.on && start.cover && start.logo === "hidden" && land.moved && Math.abs(land.dx) <= 3 && Math.abs(land.dy) <= 3 && Math.abs(land.dw) <= 4 && !end.on && !end.cover && end.logo === "visible" && names === 1 && before3D === 0 && after3D && !page.problems.length;
+    check(`opening @${width} ${theme}: the thread writes the name stroke by stroke and leaves nothing of itself on it, then crosses from the end of the last letter into the first point of the line in Act I (straight down, on screen), which waits for it and is then drawn; no part of that line is drawn within 20px of the name's letters; the cover is opaque until then, and the page arrives after it, never where the name still is, with the key word never scrambled; the name lands letter on letter on the signature and leaves one name; 3D is set up only afterwards`, ok, JSON.stringify({ start, land, end, straights, names, before3D, after3D, problems: page.problems }));
     await page.context().close();
   }
   {

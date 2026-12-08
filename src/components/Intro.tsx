@@ -46,12 +46,12 @@ const OUT = [(END[0] - fromX) / Math.hypot(END[0] - fromX, END[1] - fromY), (END
 // What follows the writing, counted from the moment the thread's head runs off the last letter.
 // CSS reads the ones it needs as --intro-* (see the style element below).
 const GLIDE = LEAD + 40; // the name sets off for the header once the ink has caught up with the thread
-const MOVE = 800; // its journey there
+const MOVE = 800; // its journey there: away at once and a long time settling, so it is clear of the line before the thread gets there
 const LEG = 460; // meanwhile the thread crosses the screen to the top of the line in Act I
 const TRAIL = 2 * LEAD; // how long any point of that crossing stays lit: long enough to read as a line, not a spark
 const KNOT = 900; // which is then drawn from there (ActOne.module.css)
 // The page arrives in reading order behind the name: nothing appears where the name still is.
-const TITLE = GLIDE + Math.round(MOVE * 0.7); // the headline's first line, once the name is clear of it (held to that by scripts/qa.mjs)
+const TITLE = LEG; // the headline's first line, as the thread reaches the line: the name is clear of it by then (scripts/qa.mjs holds it to that)
 const FOOT = TITLE + 220; // the sentence under it, with the last of its three lines
 const NAV = GLIDE + MOVE; // the rest of the header, as the name arrives in it
 
@@ -163,9 +163,11 @@ export function Intro() {
       cross();
       // Set going from here, and landed when it gets there: Safari does not always start a transition that
       // is declared in the same breath as the change it should carry, and a timer would not wait for it.
+      // Eased out, not in and out: on a phone the name's way to the corner runs through the place where
+      // the line starts, and it has to be past there before the thread arrives.
       const glide = text.animate(
         { transform: ["none", `translate(${to.left - from.left}px, ${to.top - from.top}px) scale(${to.width / from.width})`] },
-        { delay: GLIDE, duration: MOVE, easing: getComputedStyle(root).getPropertyValue("--ease-in-out"), fill: "both" },
+        { delay: GLIDE, duration: MOVE, easing: getComputedStyle(root).getPropertyValue("--ease-out"), fill: "both" },
       );
       glide.finished.then(() => over || land(), () => {});
       root.classList.replace("intro", "intro-out");
