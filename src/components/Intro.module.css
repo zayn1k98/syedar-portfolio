@@ -89,6 +89,16 @@
   }
 }
 
+/* The thread's window closes behind it: this stroke of its mask follows at the ink's pace (see Intro.tsx). */
+.spent {
+  stroke: #000;
+}
+
+/* The thread itself, 1.5px on screen at any size of name. */
+.line {
+  vector-effect: non-scaling-stroke;
+}
+
 /* After the last stroke the whole name is uncovered, so nothing the trace missed is left out. */
 .whole {
   fill: #fff;
@@ -102,7 +112,7 @@
   }
 }
 
-/* The pen's tip: on the page only while its stroke is being written, at the front of the ink. */
+/* The thread's head: on the page only while its stroke is being drawn. */
 .tip {
   fill: none;
   stroke: var(--accent);

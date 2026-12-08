@@ -16,9 +16,9 @@
 
 ## User Directives
 1. **[2026-12-08] Opening rework is gated: plan first, code only on Syed's "go", then small local commits with a browser check after each**
-   Do instead: work on branch `intro-thread` in the agreed order (knot draw-on, baseline trace and write pace, leg and hook join and tail, headline and nav order, reduced motion/skip/once per session/mobile); after each commit stop and say exactly what to look at; never push. He reverted the previous motion iteration wholesale, so do not re-add its nav rule, chapter rail, portrait radius or unified motion scale unasked.
-2. **[2026-12-08] One thread ties the name, the page and the knot (Syed's brief and answers)**
-   Do instead: thread in `--thread` at 1.5px (the knot's own token, no glow; a dot at the tip only); trace 0.44em under the baseline (the "y" inks 0.384em deep); the leg leaves the end of the "n" and enters the knot's top heading straight down; the thread does not stay (its tail follows the head into the knot, end state is the page as deployed); total 3.6 s with the write at 1.75 s; remove the "Figuring" scramble; animate only dashoffset, transform and opacity; leave `HeroLine.tsx` and `line.ts` alone (the knot on screen during the opening is always the SVG still).
+   Do instead: work on branch `intro-thread` in the agreed order (knot draw-on, the thread writes the name, the thread leaves the "n" into the knot, the page reveals in order, reduced motion/skip/once per session/mobile); after each commit stop and say exactly what to look at; never push. He reverted the previous motion iteration wholesale, so do not re-add its nav rule, chapter rail, portrait radius or unified motion scale unasked.
+2. **[2026-12-08] The thread is the pen: it writes the name, lets go at the last letter and flows into the knot (Syed's second brief; he dropped the line under the name)**
+   Do instead: a thin `--thread` line (1.5px, the knot's own token, so black in the light theme; a dot at its head, no glow) runs along each pen stroke a moment ahead of the ink (`LEAD` in `Intro.tsx`) and leaves nothing of itself on the finished name; from the end of the "n" it travels on its own, not tied to the name, over into the knot's top heading straight down, while the name glides to the corner as before; the knot draws as it arrives, then headline, text and nav follow in order. Total 3.6 s with the write at 1.75 s; remove the "Figuring" scramble; animate only dashoffset, transform and opacity; leave `HeroLine.tsx` and `line.ts` alone (the knot on screen during the opening is always the SVG still).
 3. **[2026-12-07] The opening must look hand-written, not wiped (Syed: the wipe was "very linear")**
    Do instead: keep the pen-stroke mask in `Intro.tsx` driven by `src/lib/signature.ts`; after any change to the name or script font run `npm run trace:signature` and look at `DEBUG` output and frame strips (stroke order is judged by eye, QA cannot).
 4. **[2026-12-07] Iteration 3: no job-search framing anywhere**
@@ -73,6 +73,8 @@
    Do instead: keep `useFirstFrame` in off-screen scenes (one `advance()` in its own task after set-up).
 7. **[2026-12-07] `next dev` is not representative for smoothness**
    Do instead: measure and demo on `npm run build && npm run start`; say which URL is dev and which is production.
+8. **[2026-12-08] Repeating the same path data in the HTML is nearly free after gzip; new numbers are not (the smoothed thread cost 3 KB)**
+   Do instead: reuse the same `d` string where possible; when a variant is needed keep it to one point per vertex (the `T` form in `rounded`, unrounded so it stays exact); measure `curl -H "Accept-Encoding: gzip"` before and after (home page: 23.6 KB before the thread, 26.7 KB with it).
 
 ## Toolchain
 1. **[2026-12-07] WebKit sets SVG `<text>` without kerning; `getBBox()` is ink, not advance**
@@ -92,6 +94,6 @@
 8. **[2026-12-07] An element the reveal observer marks before hydration logs a dev-only mismatch**
    Do instead: keep `suppressHydrationWarning` on `Reveal`'s element; attributes the page sets itself are not React's.
 9. **[2026-12-07] `stroke-dasharray` with `vector-effect: non-scaling-stroke` draws broken strokes**
-   Do instead: animate SVG with `clip-path` or `offset-path`; hide `offset-path` signals under reduced motion and `.no-motion`.
+   Do instead: animate SVG with `clip-path` or `offset-path`, or show the line through a mask whose own strokes carry the dash (the thread in `Intro.tsx`: one mask stroke opens the window, a second closes it); hide `offset-path` signals under reduced motion and `.no-motion`.
 10. **[2026-12-07] Shell traps: `cd` into node_modules moves the session directory; zsh does not word-split `$r`; an unquoted `--include=*.ts` fails on no match**
    Do instead: use absolute paths, `${=r}` to split a "route theme" pair, and quoted globs.

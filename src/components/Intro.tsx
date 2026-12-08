@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { Fragment, useEffect, useRef } from "react";
 import { site } from "@/content/site";
 import { signature } from "@/lib/signature";
 import styles from "./Intro.module.css";
@@ -12,10 +12,12 @@ const KNOT = 900; // then the line in Act I is drawn from its top (ActOne.module
 
 // The writing. Each pen stroke takes time by its length (short ones a little longer than their share,
 // as a hand does), with a short lift between strokes and a longer one between words.
-const START = 200;
-const WRITE = 2300; // from the first mark to the last, lifts included
-const LIFT = 35;
-const WORD = 150;
+const START = 150;
+const WRITE = 1750; // from the first mark to the last, lifts included
+const LIFT = 27;
+const WORD = 115;
+// The thread runs along each stroke this far ahead of the ink: the name is drawn by it, then inked.
+const LEAD = 80;
 const gap = (i: number) => (i === 0 ? 0 : signature.pen[i].word === signature.pen[i - 1].word ? LIFT : WORD);
 const pace = signature.pen.map((s) => s.len ** 0.85);
 const unit = (WRITE - signature.pen.reduce((sum, _, i) => sum + gap(i), 0)) / pace.reduce((a, b) => a + b);
@@ -31,9 +33,21 @@ const ink = signature.ink.map((s) => {
   return { ...s, at: Math.round(by.at + by.ms * s.at[1]), ms: Math.max(60, Math.round((s.len * by.ms) / by.len)) };
 });
 const DONE = Math.round(clock);
-const timing = (s: { at: number; ms: number }) => ({ animationDelay: `${s.at}ms`, animationDuration: `${s.ms}ms` });
+const timing = (s: { at: number; ms: number }, lead = 0) => ({ animationDelay: `${s.at - lead}ms`, animationDuration: `${s.ms}ms` });
 const [W, H] = signature.box;
 const EM = signature.size;
+// The trace is a run of straight segments: right for a mask, too angular for a line. Here its corners are
+// rounded: a curve through the middle of each segment, bending at each corner. Only the first bend names
+// its corner; "T" takes the next from the last, which lands exactly on the next corner (so no rounding here).
+const rounded = (d: string) => {
+  const p = d.slice(1).split("L").map((xy) => xy.split(" ").map(Number));
+  if (p.length < 3) return d;
+  const mids = p.slice(1, -1).map(([x, y], i) => `${(x + p[i + 2][0]) / 2} ${(y + p[i + 2][1]) / 2}`);
+  return `M${p[0].join(" ")}Q${p[1].join(" ")} ${mids.join("T")}L${p[p.length - 1].join(" ")}`;
+};
+const thread = signature.pen.map((s) => rounded(s.d));
+// The masks reach past the box: the swashes do.
+const region = { x: -EM / 2, y: -EM / 2, width: W + EM, height: H + EM };
 // The strokes were traced for one name in one typeface. For any other name, fall back to a plain wipe.
 const traced = signature.name === site.name;
 
@@ -42,9 +56,13 @@ const traced = signature.name === site.name;
  * then travels to the top-left corner and becomes the header's signature while the page appears.
  *
  * It is written the way a pen would write it. The name is real text in the signature's typeface; a
- * mask hides it, and wide strokes drawn along the pen's path (src/lib/signature.ts) uncover it, with
- * a small tip riding the front of each stroke. When the last stroke is down the whole mask opens,
- * so the finished name is the typeface itself whatever the trace missed.
+ * mask hides it, and wide strokes drawn along the pen's path (src/lib/signature.ts) uncover it. When
+ * the last stroke is down the whole mask opens, so the finished name is the typeface itself whatever
+ * the trace missed.
+ *
+ * What does the writing is the thread: a thin line in the Unfolding Line's colour that runs along the
+ * same path a moment ahead of the ink, a small tip at its head. Each stretch of it is gone once the ink
+ * has caught up, so the finished name carries none of it.
  *
  * The head script decides whether it plays (class "intro" on <html>), CSS does the writing, and
  * this component only does the move. So the page underneath is painted from the first frame, a
@@ -129,12 +147,29 @@ export function Intro() {
             {/* Holds the signature's exact box, so the move to the header is one scale. */}
             <span className={styles.ghost}>{site.name}</span>
             <svg className={styles.ink} viewBox={`0 0 ${W} ${H}`} focusable={false}>
-              <mask id="intro-ink" maskUnits="userSpaceOnUse" x={-EM / 2} y={-EM / 2} width={W + EM} height={H + EM}>
+              <mask id="intro-ink" maskUnits="userSpaceOnUse" {...region}>
                 {[...pen, ...ink].map((s) => (
                   <path key={s.d} d={s.d} pathLength={1} className={styles.stroke} style={{ strokeWidth: s.width, ...timing(s) }} />
                 ))}
-                <rect x={-EM / 2} y={-EM / 2} width={W + EM} height={H + EM} className={styles.whole} style={{ animationDelay: `${DONE}ms` }} />
+                <rect {...region} className={styles.whole} style={{ animationDelay: `${DONE}ms` }} />
               </mask>
+              {/* The thread shows only between its head and the ink behind it: one stroke of the mask opens
+                  the window from the front, a second closes it from the back at the ink's own pace. (A dash
+                  on the line itself would break: its width is held in screen pixels.) */}
+              <mask id="intro-thread" maskUnits="userSpaceOnUse" {...region}>
+                {pen.map((s) => (
+                  <Fragment key={s.d}>
+                    <path d={s.d} pathLength={1} className={styles.stroke} style={{ strokeWidth: 30, ...timing(s, LEAD) }} />
+                    <path d={s.d} pathLength={1} className={`${styles.stroke} ${styles.spent}`} data-spent style={{ strokeWidth: 34, ...timing(s) }} />
+                  </Fragment>
+                ))}
+              </mask>
+              {/* Under the text, so the ink covers it as it arrives. */}
+              <g mask="url(#intro-thread)">
+                {thread.map((d) => (
+                  <path key={d} d={d} className={`thread ${styles.line}`} />
+                ))}
+              </g>
               {/* Word by word at measured positions and widths: Safari sets SVG text without kerning. */}
               <g mask="url(#intro-ink)">
                 {signature.words.map((w) => (
@@ -144,8 +179,8 @@ export function Intro() {
                 ))}
               </g>
               {pen.map((s) => (
-                // A dot drawn as a stroke with no length, so its size can be set in screen pixels (see .tip).
-                <path key={s.d} d="M0 0h.01" className={styles.tip} style={{ offsetPath: `path("${s.d}")`, ...timing(s) }} />
+                // The thread's head. A dot drawn as a stroke with no length, so its size can be set in screen pixels (see .tip).
+                <path key={s.d} d="M0 0h.01" className={styles.tip} style={{ offsetPath: `path("${s.d}")`, ...timing(s, LEAD) }} />
               ))}
             </svg>
           </>

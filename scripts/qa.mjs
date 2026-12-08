@@ -221,6 +221,8 @@ for (const route of ROUTES) {
           let inked = 0;
           let leftAt = 0;
           let knotHeld = null;
+          let threadSeen = 0;
+          let threadLeft = 0;
           // How much of the line in Act I is still to be drawn: 1 is none of it, 0 is all of it.
           const knot = () => parseFloat(getComputedStyle(document.querySelector("#story path.thread")).strokeDashoffset);
           const t0 = performance.now();
@@ -228,9 +230,17 @@ for (const route of ROUTES) {
             if (performance.now() - t0 > 9000) return done({ moved, ms: 9000, dx: 99, dy: 99, dw: 99 }); // never hang the run
             const c = document.documentElement.classList;
             // How much of the name the pen has uncovered: the strokes of the mask that have had their turn.
-            const strokes = [...document.querySelectorAll("[data-intro] mask path")];
-            const drawn = strokes.filter((p) => parseFloat(getComputedStyle(p).strokeDashoffset) < 0.001).length / (strokes.length || 1);
-            if (c.contains("intro")) inked = drawn;
+            const off = (p) => parseFloat(getComputedStyle(p).strokeDashoffset);
+            const strokes = [...document.querySelectorAll("#intro-ink path")];
+            const drawn = strokes.filter((p) => off(p) < 0.001).length / (strokes.length || 1);
+            // The thread: each stroke has a window that its head opens and the ink behind it closes.
+            // `open` is how many windows show any of it at this moment.
+            const open = [...document.querySelectorAll("#intro-thread path[data-spent]")].filter((spent) => off(spent) - off(spent.previousElementSibling) > 0.02).length;
+            if (c.contains("intro")) {
+              inked = drawn;
+              threadSeen = Math.max(threadSeen, open);
+              if (drawn === 1) threadLeft = Math.max(threadLeft, open);
+            }
             if (c.contains("intro-out")) {
               if (!moved) leftAt = Math.round(performance.now());
               moved = true;
@@ -242,7 +252,7 @@ for (const route of ROUTES) {
               const to = logo.getBoundingClientRect();
               const edges = signed();
               // `glyphs`: how far, in px at the signature's size, the first and last letter of each written word are from the signature's own.
-              const landed = { moved, ms: Math.round(performance.now() - t0), leftAt, inked, knotHeld, dx: last && Math.round(last.left - to.left), dy: last && Math.round(last.top - to.top), dw: last && Math.round(last.width - to.width), glyphs: ink && ink.map((x, i) => Math.round((x - edges[i]) * to.width * 10) / 10) };
+              const landed = { moved, ms: Math.round(performance.now() - t0), leftAt, inked, threadSeen, threadLeft, knotHeld, dx: last && Math.round(last.left - to.left), dy: last && Math.round(last.top - to.top), dw: last && Math.round(last.width - to.width), glyphs: ink && ink.map((x, i) => Math.round((x - edges[i]) * to.width * 10) / 10) };
               // The opening is over once the line is drawn. Only then may the 3D scenes be set up.
               const finish = () => done({ ...landed, knotDrawn: knot(), endAt: Math.round(performance.now()), canvases: document.querySelectorAll("canvas").length });
               addEventListener("intro:end", finish, { once: true });
@@ -262,8 +272,8 @@ for (const route of ROUTES) {
       for (let t; (t = tw.nextNode()); ) if (t.textContent.includes("Syed Abdur Rahman") && t.parentElement.getClientRects().length && !t.parentElement.closest(".sr-only") && t.parentElement.closest("header, #story, [data-intro]")) n++;
       return n;
     });
-    const ok = land.inked === 1 && land.leftAt > 2500 && land.knotHeld === 1 && land.knotDrawn < 0.02 && land.glyphs?.length === 6 && land.glyphs.every((v) => Math.abs(v) <= 1) && start.on && start.cover && start.logo === "hidden" && land.moved && Math.abs(land.dx) <= 3 && Math.abs(land.dy) <= 3 && Math.abs(land.dw) <= 4 && !end.on && !end.cover && end.logo === "visible" && names === 1 && before3D === 0 && after3D && !page.problems.length;
-    check(`opening @${width} ${theme}: the name is written stroke by stroke to the end, lands letter on letter on the signature and leaves one name; the line in Act I waits for it, then is drawn; 3D is set up only afterwards`, ok, JSON.stringify({ start, land, end, names, before3D, after3D, problems: page.problems }));
+    const ok = land.inked === 1 && land.threadSeen > 0 && land.threadLeft === 0 && land.leftAt > 1900 && land.knotHeld === 1 && land.knotDrawn < 0.02 && land.glyphs?.length === 6 && land.glyphs.every((v) => Math.abs(v) <= 1) && start.on && start.cover && start.logo === "hidden" && land.moved && Math.abs(land.dx) <= 3 && Math.abs(land.dy) <= 3 && Math.abs(land.dw) <= 4 && !end.on && !end.cover && end.logo === "visible" && names === 1 && before3D === 0 && after3D && !page.problems.length;
+    check(`opening @${width} ${theme}: the name is written stroke by stroke to the end by the thread, which leaves nothing of itself on the finished name; it lands letter on letter on the signature and leaves one name; the line in Act I waits for it, then is drawn; 3D is set up only afterwards`, ok, JSON.stringify({ start, land, end, names, before3D, after3D, problems: page.problems }));
     await page.context().close();
   }
   {
