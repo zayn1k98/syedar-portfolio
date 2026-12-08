@@ -185,17 +185,35 @@ Limits of this measurement:
 Light: background `#F4F0E7`, surface `#ECE7DB`, raised `#E3DDCF`, ink `#1C1B19`, muted `#5F5B53`, accent `#2242C7`.
 Dark: background `#0C0D10`, surface `#131519`, raised `#1A1D22`, ink `#ECEAE5`, muted `#9EA2A9`, accent `#7AA2FF`.
 
+## The thread opening
+
+The opening was reworked so that one thread writes the name, leaves its last letter, crosses the screen and becomes the line in Act I, with the page arriving in order behind the name. What was measured on that build:
+
+- **Lighthouse, home page, five runs each:** mobile 100 every run (LCP 1.06 to 1.07 s, CLS 0, TBT 6 to 35 ms); desktop 100 every run (LCP 0.29 s, CLS 0, TBT 0 ms). The five-and-five baseline taken before the rework was also 100 and 100 with the same LCP. The cover stays opaque while the name is written, with the page painted beneath it, and the page's parts are only held back from the hand-off on, which is why LCP did not move. The home page's HTML is 27.1 KB as transferred (23.6 KB before).
+- **Length:** 3.67 to 3.74 s from navigation to the last part of the page being in place (the writing is 1.75 s of it). The plan said about 3.6 s.
+- **When the page may appear:** the name's box was followed frame by frame at ten sizes (1440 x 900, 1366 x 650, 1280 x 720, 1024 x 600, 1024 x 768, 768 x 1024, 800 x 400, 667 x 375, 390 x 844, 360 x 640). It is clear of the "Portfolio" label, the last thing it passes, between 410 and 663 ms after the hand-off; the label starts to show at 680 ms. The tightest is 1366 x 650, with 17 ms to spare by the clock (34 to 36 ms as measured, in both engines). The comparison is of boxes, which are larger than the letters in them.
+- **Short windows:** the line's first point used to sit behind the header on laptop windows under about 800 px tall. The form now never starts less than 32 px below the header and steps down a size on short windows. Looked at, at 1366 x 650, 1024 x 600, 800 x 400 and 667 x 375.
+
+Two faults in Safari's engine were found by looking at frames, not by the checks, which read computed styles and so saw nothing wrong:
+
+- **The name sometimes did not move to the header at all** (2 runs in 5): it sat at the centre, then was cut to the signature. A transition declared in the same style change as the value it should carry is not always started there. The move is now a script animation, and the landing waits for it to finish instead of for a timer. 12 runs in 12 after the change.
+- **The line in Act I was drawn in several places at once.** Its path was 420 points joined by straight segments, and Safari's engine starts the dash again every 127 segments along such a path. This was there before the rework (the line has always been drawn in by its dash) but showed for under a second. The same points are now joined by curves, which are dashed as one run: at five dash offsets the painted stretch, read off screenshots along the path, is the same in both engines. A check now fails if the line, or any stroke of the opening, has 120 straight segments or more.
+
+Recordings of the opening, made with the test browser, are in `recordings/` (not committed): desktop dark at full and at quarter speed, desktop light, and phone size in Safari's engine.
+
+Not done: no run on a real iPhone or in Safari itself (WebKit here is Playwright's build of the same engine); nothing at 120 Hz in a real window; the 7-second CSS fallback was again not exercised.
+
 ## Automated checks
 
 `npm run qa` drives a browser through the production build.
 
 | Browser | Result |
 |---|---|
-| Chrome 158 | **85 of 85 pass** |
-| WebKit 27.2 (Safari's engine, run with `BROWSER=webkit`) | **85 of 85 pass** |
+| Chrome 158 | **87 of 87 pass** |
+| WebKit 27.2 (Safari's engine, run with `BROWSER=webkit`) | **87 of 87 pass** |
 | Firefox | **Not tested.** Playwright's Firefox build would not start on this machine. |
 
-Both runs are on the build that ships (run again after the last change to the opening). Nine checks are new in iteration 3 (the opening, the headline, the Act IV drawing, and where a page opens). The script turns the opening off for every other check, because it covers the home page for about three seconds.
+Both runs are on the build with the thread opening (see "The thread opening" below). Nine checks were new in iteration 3 (the opening, the headline, the Act IV drawing, and where a page opens); the thread opening replaced one and added three. The script turns the opening off for every other check, because it covers the home page for about three seconds.
 
 Found while adding them:
 
@@ -228,7 +246,7 @@ All 50 pass in both browsers. Outside the script, the five routes were also chec
 
 After iteration 3 (three-line headline) the first screen was measured at thirteen sizes with the opening off, before the last changes: no overflow at any. After them it was measured again at 1024 x 600, 1024 x 768, 1280 x 640 and 1366 x 768. At 1280 x 640 the cue starts 13 px below the facts line; at 1024 x 600 it is hidden (see above); at the other two there is over 20 px between them. The closing curve and the footer were looked at at 360, 390 and 1440 px on the development server and at 768 and 1024 px on the production build (before the last three changes, none of which touches the footer): the curve no longer crosses the footer's text on phones (it did at first, and now ends higher there). The first attempt did overflow by 6 px at 320 (the larger signature beside the theme button); the header gap was reduced there.
 
-### Behaviour (35 checks)
+### Behaviour (37 checks)
 
 | Check | Result |
 |---|---|
@@ -246,12 +264,14 @@ After iteration 3 (three-line headline) the first screen was measured at thirtee
 | Contact is one action away from inside a case study | Pass |
 | Opening a case study lands at the top; Back returns to the same scroll position | Pass |
 | A link clicked while the page is still gliding opens the next case study at the top and it stays there (scroll position read eight times over 1.2 s: all 0) | Pass |
-| The opening, at 1440 px dark and 390 px light: the name is written with the signature hidden; every one of the 36 strokes has been drawn before it moves; the move starts no earlier than 2.5 s in (on the build that ships: 3.07 to 3.10 s in both browsers); it lands on the signature within 1 px, and the first and last letter of each written word sit on the signature's own letters (0 px off in Chrome, at most 0.9 px in WebKit); afterwards the cover is gone and exactly one name is visible; no 3D canvas exists until the opening has ended, and on desktop one follows within 4 s (2 checks) | Pass |
+| The opening, at 1440 px dark and 390 px light: the name is written with the signature hidden and the cover opaque; the thread shows on each stroke ahead of the ink and none of it is left on the finished name; the hand-off comes no earlier than 1.75 s in (measured: 1.88 to 1.92 s); the thread's crossing starts at the end of the last stroke and ends on the first point of the line in Act I, arriving straight down and staying on screen; that line is undrawn until then and whole at the end; nothing of the page shows at the hand-off, and no part of it ever shows where the name still is; the key word only ever reads "Figuring"; the name lands on the signature within 1 px, and the first and last letter of each written word sit on the signature's own letters (0 px off in Chrome, at most 0.9 px in WebKit); afterwards the cover is gone and exactly one name is visible; no 3D canvas exists until the opening has ended, and on desktop one follows within 4 s (2 checks) | Pass |
 | The opening ends at once on a key press, and the 3D scenes are then set up | Pass |
+| Skipped later, while the page is arriving: the line is whole and every part in place at once, with nothing left running | Pass |
+| The opening carries on when only the window's height changes, and ends when its width does | Pass |
+| The opening plays once per session: not again on a reload | Pass |
 | No opening with reduced motion, on a link into the middle of the page (`/#work`), or on a case study | Pass |
 | No opening over a home page reloaded part-way down (the page is back at its place, about 3,000 px down, with the cover gone, one second after the reload) | Pass |
 | No opening when returning to the home page from a case study by the header's signature | Pass |
-| The headline's key word shows more than one arrangement of letters in its first 1.8 s and ends as "Figuring"; with reduced motion it only ever reads "Figuring" | Pass |
 | Act IV at 390 px: eleven dots travel their paths and none is parked at its drawing's corner (which is where a browser without `offset-path` would leave them); choosing "Backend" lights its seven parts where "Interface" lit four; with reduced motion there are no dots | Pass |
 | Skip link is the first tab stop, moves focus into the content, and the focus ring is visible | Pass |
 | Mobile sheet opens, every target is at least 44 px, it navigates and closes | Pass |
@@ -269,7 +289,7 @@ With the system "reduce motion" setting on (checked by the script, and by eye):
 - Smooth scrolling is off.
 - The opening is one screen tall instead of a pinned scroll.
 - The line is fully drawn. No element is clipped or dimmed waiting for an animation, the headline included. The scroll cue is visible and its line is still.
-- The opening does not play, and the key word in the headline does not unscramble (iteration 3).
+- The opening does not play.
 - The travelling dots in the Act IV drawings are hidden. The drawings are complete without them.
 - The route cross-fade has a duration of 0 (measured: 420 ms normally, 0 ms reduced).
 
@@ -305,7 +325,7 @@ Run again after iteration 3. Built once with `three: false` and `motion: false` 
 10. **The favicon does not match the new logo.** It is still the drawn "S" from iteration 1, because a script letter is unreadable at 16 px.
 11. **On screens narrower than 640 px there is no "Begin" cue.** The bar at the bottom of the screen names the current act and opens the list of acts.
 12. **Firefox is untested**, as above.
-13. **The opening plays on every full load of the home page**, not once per visitor. It lasts about 3.9 seconds (measured: 3.88 to 3.94 s; it was 3.4 s as a wipe) and any key, click, tap or scroll ends it. It does not play on case studies, on links into the middle of the page, or when moving back to the home page from a case study. Say if you would rather it played once per session.
+13. **The opening plays once per browser session**, on a full load of the home page. A reload does not repeat it; a new tab or window does. It lasts about 3.7 seconds (measured: 3.67 to 3.74 s) and any key, click, tap or scroll ends it, as does a change of the window's width. It does not play on case studies, on links into the middle of the page, or when moving back to the home page from a case study.
 14. **If script fails after the opening has started**, the cover lifts by itself after 7 seconds (a CSS fallback). That path was written but not exercised.
 15. **The opening was checked in Chrome and WebKit only**, at 1440 and 390 px, by looking at frames taken every 250 ms and by the checks above. Frames show what is drawn and in what order; how the motion feels at full speed is for Syed to judge. If the script typeface arrives late on a slow connection, the first strokes uncover nothing until it does. Not tried on a throttled network.
 16. **The pen strokes belong to one name in one typeface.** If the name or the script face changes, run `npm run trace:signature` with the site running. Until then the opening falls back to the earlier wipe. That fallback is the old code, kept; it was not run again after this change.

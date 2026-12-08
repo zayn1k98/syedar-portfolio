@@ -15,16 +15,16 @@
    Do instead: keep contact fields null (rendered as placeholders, no `mailto:`) until Syed gives them.
 
 ## User Directives
-1. **[2026-12-08] Opening rework is gated: plan first, code only on Syed's "go", then small local commits with a browser check after each**
-   Do instead: work on branch `intro-thread` in the agreed order (knot draw-on, the thread writes the name, the thread leaves the "n" into the knot, the page reveals in order, reduced motion/skip/once per session/mobile); after each commit stop and say exactly what to look at; never push. He reverted the previous motion iteration wholesale, so do not re-add its nav rule, chapter rail, portrait radius or unified motion scale unasked.
+1. **[2026-12-08] Work on the opening is gated: plan first, code only on Syed's "go", then small local commits with a browser check after each**
+   Do instead: stay on branch `intro-thread` (six local commits, built and verified; not pushed, not merged) until he says otherwise; never push. A staged "this part is not built yet" hand-over did not land twice: he judges the whole flow, so show the whole flow, with a recording (`recordings/`, made by a Playwright `recordVideo` script; CDP `Animation.setPlaybackRate` gives slow motion). He reverted the previous motion iteration wholesale, so do not re-add its nav rule, chapter rail, portrait radius or unified motion scale unasked.
 2. **[2026-12-08] The thread is the pen: it writes the name, lets go at the last letter and flows into the knot (Syed's second brief; he dropped the line under the name)**
-   Do instead: a thin `--thread` line (1.5px, the knot's own token, so black in the light theme; a dot at its head, no glow) runs along each pen stroke a moment ahead of the ink (`LEAD` in `Intro.tsx`) and leaves nothing of itself on the finished name; from the end of the "n" it travels on its own, not tied to the name, over into the knot's top heading straight down, while the name glides to the corner as before; the knot draws as it arrives, then headline, text and nav follow in order. Total 3.6 s with the write at 1.75 s; remove the "Figuring" scramble; animate only dashoffset, transform and opacity; leave `HeroLine.tsx` and `line.ts` alone (the knot on screen during the opening is always the SVG still).
+   Do instead: keep the sequence in `Intro.tsx` as built. A thin `--thread` line (1.5px, the knot's own token, so black in the light theme; a dot at its head, no glow) runs along each pen stroke `LEAD` ahead of the ink and leaves nothing on the finished name; from the end of the "n" it crosses alone, over the top and straight down into the knot's first point; the knot draws from there while the name glides to the corner; then headline (once the name has cleared it), sentence, and the header's links as the name lands. About 3.7 s, write 1.75 s, once per session, no "Figuring" scramble; animate only dashoffset, transform and opacity; `linePoint`/`linePath` and `HeroLine.tsx` stay as they are (the knot on screen during the opening is always the SVG still).
 3. **[2026-12-07] The opening must look hand-written, not wiped (Syed: the wipe was "very linear")**
    Do instead: keep the pen-stroke mask in `Intro.tsx` driven by `src/lib/signature.ts`; after any change to the name or script font run `npm run trace:signature` and look at `DEBUG` output and frame strips (stroke order is judged by eye, QA cannot).
 4. **[2026-12-07] Iteration 3: no job-search framing anywhere**
    Do instead: Act V and footer copy are Syed's words (`closing` in `acts.ts`), contact is labelled "Get in touch", the résumé link lives in the footer only; never show "open to roles", countries, remote or sponsorship (the `openTo` fact stays unrendered).
 5. **[2026-12-07] Headline is "The Art of Figuring Things Out." (Syed's original; iteration 3 asked for one "similar to the original")**
-   Do instead: keep the wording; Act V ("The next thing to figure out.") and the footer ("Still figuring it out.") answer it. Emphasis goes on how it is set (three lines, italic accent `KEY` word in `ActOne.tsx`), not on new copy. Keep `site.tagline` and the three lines in step.
+   Do instead: keep the wording; Act V ("The next thing to figure out.") and the footer ("Still figuring it out.") answer it. Emphasis goes on how it is set (three lines, the middle one italic in the accent, in `ActOne.tsx`), not on new copy. Keep `site.tagline` and the three lines in step.
 6. **[2026-12-07] Plain language first, jargon behind a disclosure**
    Do instead: keep "In brief" as what was built for whom (`person.brief`), with tools inside the "toolkit" `<details>`; do not put stack names in running prose on the home page.
 7. **[2026-12-07] Each fact once on the first screen (iteration 2)**
@@ -38,23 +38,23 @@
 
 ## Execution & Validation
 1. **[2026-12-07] Validate against the production build, not dev**
-   Do instead: `npm run build`, `npx next start -p 3211`, then `BASE=http://localhost:3211 npm run qa` (86 checks; add `BROWSER=webkit` for Safari's engine; Playwright Firefox does not launch on this machine) and `npm run check:contrast`.
+   Do instead: `npm run build`, `npx next start -p 3211`, then `BASE=http://localhost:3211 npm run qa` (87 checks; add `BROWSER=webkit` for Safari's engine; Playwright Firefox does not launch on this machine) and `npm run check:contrast`.
 2. **[2026-12-07] A text match in raw HTML also matches the RSC payload**
    Do instead: assert on the element (`/<h1[^>]*>…/`) and on a never-seen URL when testing server output or status codes.
 3. **[2026-12-07] `sed` one-liners silently miss multi-line objects (e.g. `features` in `src/config.ts`)**
    Do instead: grep the file after editing and confirm the built result changed before trusting a test.
 4. **[2026-12-07] Playwright `click` scrolls the target into view first**
    Do instead: scroll the link into view yourself before recording scroll positions.
-5. **[2026-12-08] The opening holds `/` for several seconds and blocks every probe; its end is `intro:end`, not a class**
-   Do instead: set `window.__noIntro = true` in an init script for any scripted visit to `/` (qa `open()` does unless `intro: true`); never wait on an in-page promise without a timeout. `intro-cascade` stays on `<html>` for good, so test for `intro`/`intro-out` exactly. A timer set beside a CSS animation fires a frame or two before the animation ends (give it grace), and a finished dashoffset can read `1e-16` in Chrome (compare with a tolerance).
+5. **[2026-12-08] The opening holds `/` for several seconds, blocks every probe, and plays once per session; its end is `intro:end`, not a class**
+   Do instead: set `window.__noIntro = true` in an init script for any scripted visit to `/` (qa `open()` does unless `intro: true`), and use a fresh browser context to see it again (a reload will not). Never wait on an in-page promise without a timeout. Classes: `intro` (writing), `intro-out` (until the name lands), `intro-reveal` (until `intro:end`), `intro-cascade` (for good), so test for the exact one. Tie what follows an animation to its `finished` promise, not to a timer beside it (a timer fires early, and does not wait for an animation that started late); a finished dashoffset can read `1e-16` in Chrome (compare with a tolerance).
 6. **[2026-12-07] Dev and production differ: React StrictMode double-runs effects, and CSS-module class names change shape**
    Do instead: make effect clean-up safe to re-run (the intro stands down, it does not end); give test hooks a `data-*` attribute (`data-intro`) instead of matching class names; run new checks on the production build before trusting them.
 7. **[2026-12-07] Lenis carries its glide across a route change (page opened at 2933, not 0)**
    Do instead: keep `stopInertiaOnNavigate` plus `reset()/stop()/start()` on pathname change in `Providers.tsx`; test navigation by clicking mid-glide, not after the page settles.
 8. **[2026-12-07] `el.getAnimations()` ignores children; one odd Lighthouse run is not a finding**
    Do instead: use `getAnimations({ subtree: true })` when the animation lives on child nodes; repeat a bad Lighthouse run 5+ times and probe long tasks directly before blaming a change (and never start it right after a QA run).
-9. **[2026-12-07] A full-screen intro must yield to scroll restoration (reload mid-page)**
-   Do instead: end it on `scroll` and on `scrollY > 0` at mount; keep the "reloaded part-way down" QA check.
+9. **[2026-12-08] Checks that read computed styles cannot see a wrong paint (Safari drew the line in pieces and left the name unmoved while all checks passed)**
+   Do instead: after any change to an animation, look at frames in WebKit as well as Chrome, mid-animation, at desktop and phone sizes. To photograph a moment, pause it (`a.pause(); a.currentTime = t` on `document.getAnimations()`), wait, then screenshot: a WebKit screenshot of a moving page lags the values read just before it. To settle a doubt, sample the screenshot's pixels along `getPointAtLength` and compare engines. Keep ending the opening on `scroll`, `scrollY > 0` at mount, and a change of width.
 10. **[2026-12-08] Sizes outside the QA matrix hide layout bugs (header overflowed at 640-700px; the knot's start sits behind the 64px opaque header on laptop windows under ~800px tall)**
    Do instead: when the header or hero changes, also check 640, 667x375, 700, and short laptops (1440x780, 1536x730, 1366x650); read element edges, not only `scrollWidth` (a fixed header does not widen the page).
 
@@ -74,7 +74,7 @@
 7. **[2026-12-07] `next dev` is not representative for smoothness**
    Do instead: measure and demo on `npm run build && npm run start`; say which URL is dev and which is production.
 8. **[2026-12-08] Repeating the same path data in the HTML is nearly free after gzip; new numbers are not (the smoothed thread cost 3 KB)**
-   Do instead: reuse the same `d` string where possible; when a variant is needed keep it to one point per vertex (the `T` form in `rounded`, unrounded so it stays exact); measure `curl -H "Accept-Encoding: gzip"` before and after (home page: 23.6 KB before the thread, 26.7 KB with it).
+   Do instead: reuse the same `d` string where possible; when a variant is needed keep it to one point per vertex (the `T` form in `curved`, `src/lib/line.ts`, unrounded so it stays exact); measure `curl -H "Accept-Encoding: gzip"` before and after (home page: 23.6 KB before the thread, 27.1 KB with it).
 
 ## Toolchain
 1. **[2026-12-07] WebKit sets SVG `<text>` without kerning; `getBBox()` is ink, not advance**
@@ -89,11 +89,11 @@
    Do instead: pass a stable module-level array and mutate positions in `useFrame`.
 6. **[2026-12-07] A scroll-linked fade resolves to 0 when the scroll range has no length (reduced motion, `.no-motion`)**
    Do instead: pin such elements to `opacity: 1 !important` in those modes and assert their opacity in the reduced-motion QA block.
-7. **[2026-12-08] A script in the scratchpad cannot `import "playwright-core"` (ESM resolves from the script's own folder)**
-   Do instead: `createRequire("<project root>/")("playwright-core")`; and after every `npm run build`, stop and restart `next start` before measuring (the running server keeps the old build).
-8. **[2026-12-07] An element the reveal observer marks before hydration logs a dev-only mismatch**
-   Do instead: keep `suppressHydrationWarning` on `Reveal`'s element; attributes the page sets itself are not React's.
-9. **[2026-12-07] `stroke-dasharray` with `vector-effect: non-scaling-stroke` draws broken strokes**
-   Do instead: animate SVG with `clip-path` or `offset-path`, or show the line through a mask whose own strokes carry the dash (the thread in `Intro.tsx`: one mask stroke opens the window, a second closes it); hide `offset-path` signals under reduced motion and `.no-motion`.
-10. **[2026-12-07] Shell traps: `cd` into node_modules moves the session directory; zsh does not word-split `$r`; an unquoted `--include=*.ts` fails on no match**
-   Do instead: use absolute paths, `${=r}` to split a "route theme" pair, and quoted globs.
+7. **[2026-12-08] Two ways a dashed SVG stroke breaks: with `vector-effect: non-scaling-stroke` (everywhere), and in Safari along a path of hundreds of straight segments (the dash starts again every 127; seen with 420, fine at 140)**
+   Do instead: join a long run of points with curves (`curved()` in `src/lib/line.ts`; QA fails at 120 straight segments), and show a non-scaling line through a mask whose own strokes carry the dash (the thread in `Intro.tsx`: one mask stroke opens the window, a second closes it). Hide `offset-path` signals under reduced motion and `.no-motion`.
+8. **[2026-12-08] Safari does not always start a CSS transition declared in the same style change as the value it should carry (the name stayed put in 2 runs of 5)**
+   Do instead: start such a move with `el.animate(...)` (easing read from the token with `getComputedStyle`), and act on its `finished` promise.
+9. **[2026-12-08] Holding parts of the page back for a staged arrival: three traps**
+   Do instead: put the delays on a class that is removed when the sequence ends (`intro-reveal`), because a delayed animation left in place replays whenever its element is displayed again (breakpoints, the mobile sheet's theme switch); override only `animation-delay` where a base animation exists, at equal or higher specificity (`html.js.intro-reveal …` against `html.js:not(.intro) …`); hold anything whose opacity Motion drives from scroll (the "Begin" cue) by transform instead.
+10. **[2026-12-07] Shell and script traps: `cd` into node_modules moves the session directory; zsh does not word-split `$r`; an unquoted `--include=*.ts` or `src/*.ts*` kills the whole command on no match; a scratchpad script cannot `import "playwright-core"`**
+   Do instead: use absolute paths, `${=r}` to split a "route theme" pair, plain `grep -rn pattern src` without globs, and `createRequire("<project root>/")("playwright-core")`. After every `npm run build`, stop and restart `next start` before measuring (the running server keeps the old build).
