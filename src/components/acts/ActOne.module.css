@@ -117,7 +117,16 @@
   }
 }
 
-/* The word the site is about: italic, in the accent, and the one that arrives scrambled. */
+/* After the opening the same rise waits its turn: the name is still passing over these lines (timings: Intro.tsx). */
+:global(html.js.intro-reveal) .line > span {
+  animation-delay: calc(var(--intro-title) + var(--i, 0) * 110ms);
+}
+
+:global(html.intro-reveal) .title > :global(.meta) {
+  animation: settle var(--dur-l) var(--ease-out) var(--intro-title) both;
+}
+
+/* The word the site is about: italic, and in the accent. */
 .key {
   font-style: italic;
   letter-spacing: -0.03em;
@@ -134,6 +143,10 @@
     opacity: 0;
     transform: translateY(12px);
   }
+}
+
+:global(html.js.intro-reveal) .foot {
+  animation-delay: var(--intro-foot);
 }
 
 /* One column: the sentence, then the facts. Kept clear of the line that runs down the right. */
@@ -219,6 +232,11 @@
     padding-top: var(--s1);
     color: var(--muted);
     transition: color var(--dur-s) var(--ease-out);
+  }
+
+  /* After the opening it comes up from under the screen's edge with the sentence. (Its opacity is scroll's.) */
+  :global(html.intro-reveal) .cue {
+    animation: rise var(--dur-l) var(--ease-out) var(--intro-foot) both;
   }
 
   .cue:hover {

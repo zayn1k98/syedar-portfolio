@@ -20,18 +20,6 @@ export function useMedia(query: string) {
  * True when the visitor asked for less motion, or motion is switched off in config.
  * Reads false while hydrating, then the real value, so server and browser markup agree.
  */
-/** False while the opening covers the page; true from the moment it starts to lift, and when it never played. */
-export function useIntroDone() {
-  return useSyncExternalStore(
-    (cb) => {
-      addEventListener("intro:out", cb);
-      return () => removeEventListener("intro:out", cb);
-    },
-    () => !document.documentElement.classList.contains("intro"),
-    () => false,
-  );
-}
-
 export function useReduced() {
   return useMedia("(prefers-reduced-motion: reduce)") || !features.motion;
 }

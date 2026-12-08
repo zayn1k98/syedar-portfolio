@@ -23,11 +23,12 @@
   pointer-events: none;
 }
 
+/* Opaque for as long as the name is being written, then cut away: the page behind it starts out held back
+   (see "intro-reveal" in ActOne.module.css and Nav.module.css), so nothing shows before its turn. */
 .bg {
   position: absolute;
   inset: 0;
   background: var(--bg);
-  transition: opacity 250ms linear;
 }
 
 :global(html.intro-out) .bg {
@@ -44,10 +45,6 @@
   white-space: nowrap;
   color: var(--ink);
   transform-origin: 0 0;
-}
-
-:global(html.intro-out) .name {
-  transition: transform var(--intro-move) var(--ease-in-out) var(--intro-glide);
 }
 
 /* The written name: real text, uncovered stroke by stroke through a mask (see Intro.tsx). */

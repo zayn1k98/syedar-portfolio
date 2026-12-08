@@ -51,12 +51,16 @@ const [[fromX, fromY], END] = pen[pen.length - 1].d.split("L").slice(-2).map((xy
 const OUT = [(END[0] - fromX) / Math.hypot(END[0] - fromX, END[1] - fromY), (END[1] - fromY) / Math.hypot(END[0] - fromX, END[1] - fromY)];
 
 // What follows the writing, counted from the moment the thread's head runs off the last letter.
-// CSS reads these as --intro-* (see the style element below).
+// CSS reads the ones it needs as --intro-* (see the style element below).
 const GLIDE = LEAD + 40; // the name sets off for the header once the ink has caught up with the thread
 const MOVE = 800; // its journey there
 const LEG = 460; // meanwhile the thread crosses the screen to the top of the line in Act I
 const TRAIL = 2 * LEAD; // how long any point of that crossing stays lit: long enough to read as a line, not a spark
 const KNOT = 900; // which is then drawn from there (ActOne.module.css)
+// The page arrives in reading order behind the name: nothing appears where the name still is.
+const TITLE = GLIDE + Math.round(MOVE * 0.7); // the headline's first line, once the name is clear of it (held to that by scripts/qa.mjs)
+const FOOT = TITLE + 220; // the sentence under it, with the last of its three lines
+const NAV = GLIDE + MOVE; // the rest of the header, as the name arrives in it
 
 /**
  * The opening. On a full load of the home page the name is written at the centre of the screen,
@@ -80,8 +84,11 @@ const KNOT = 900; // which is then drawn from there (ActOne.module.css)
  * this component does what follows it. So the page underneath is painted from the first frame, a
  * slow device never waits on script to see the name, and if script never runs CSS lifts the cover.
  *
- * From the hand-off on, <html> carries "intro-cascade" for good: what the page brings in after the name
- * (the line in Act I, so far) takes its delay from it. Any key, click, tap or scroll ends it all at once.
+ * Until the hand-off the cover is opaque: the name and the thread are all there is. Then it is cut away
+ * and the page arrives behind the name, in order: the headline as the name clears it, the sentence under
+ * it, the header's links as the name lands among them. <html> carries "intro-reveal" while that happens
+ * (each part takes its delay from it) and "intro-cascade" for good (the line in Act I, once drawn, must
+ * not be drawn again). Any key, click, tap or scroll ends it all at once.
  */
 export function Intro() {
   const cover = useRef<HTMLDivElement>(null);
@@ -95,12 +102,10 @@ export function Intro() {
     if (!el || !text || !root.classList.contains("intro")) return;
     // "scroll" covers a reload part-way down the page: the browser puts the reader back where they were.
     const inputs = ["pointerdown", "keydown", "wheel", "touchmove", "scroll"];
-    let timers: number[] = [];
     let over = false;
 
     const stop = () => {
       over = true;
-      timers.forEach(clearTimeout);
       for (const type of inputs) removeEventListener(type, skip);
     };
     // The cover is gone and the header carries the name.
@@ -112,15 +117,16 @@ export function Intro() {
     // Nothing of the opening is left to play: heavy work elsewhere may start (see Stage3D).
     const done = () => {
       stop();
+      root.classList.remove("intro-reveal");
       dispatchEvent(new Event("intro:end"));
     };
+    // What the hand-off sets going on the page. (A looping animation never ends, and cannot be finished.)
+    const arriving = () => document.getAnimations().filter((a) => a instanceof CSSAnimation && a.effect?.getComputedTiming().endTime !== Infinity);
     const skip = () => {
       if (over) return;
       land();
-      // Whatever the name's move had set going arrives at once. (A looping animation cannot be finished.)
-      if (root.classList.contains("intro-cascade"))
-        for (const a of document.getAnimations())
-          if (a instanceof CSSAnimation && a.effect?.getComputedTiming().endTime !== Infinity) a.finish();
+      // All of it arrives at once.
+      if (root.classList.contains("intro-reveal")) for (const a of arriving()) a.finish();
       done();
     };
 
@@ -157,12 +163,18 @@ export function Intro() {
       const from = text.getBoundingClientRect();
       const to = logo.getBoundingClientRect();
       cross();
-      text.style.transform = `translate(${to.left - from.left}px, ${to.top - from.top}px) scale(${to.width / from.width})`;
+      // Set going from here, and landed when it gets there: Safari does not always start a transition that
+      // is declared in the same breath as the change it should carry, and a timer would not wait for it.
+      const glide = text.animate(
+        { transform: ["none", `translate(${to.left - from.left}px, ${to.top - from.top}px) scale(${to.width / from.width})`] },
+        { delay: GLIDE, duration: MOVE, easing: getComputedStyle(root).getPropertyValue("--ease-in-out"), fill: "both" },
+      );
+      glide.finished.then(() => over || land(), () => {});
       root.classList.replace("intro", "intro-out");
-      root.classList.add("intro-cascade");
+      root.classList.add("intro-cascade", "intro-reveal");
       dispatchEvent(new Event("intro:out"));
-      // A few frames' grace at the end: the animations start a frame after these timers do.
-      timers = [window.setTimeout(land, GLIDE + MOVE), window.setTimeout(done, Math.max(GLIDE + MOVE, LEG + KNOT) + 100)];
+      // The opening is over when the last of the page has arrived, whatever CSS says that is.
+      Promise.allSettled(arriving().map((a) => a.finished)).then(() => over || done());
     };
 
     if (scrollY > 0) return skip();
@@ -180,7 +192,7 @@ export function Intro() {
 
   return (
     <div ref={cover} className={styles.intro} data-intro aria-hidden>
-      <style>{`:root{--intro-glide:${GLIDE}ms;--intro-move:${MOVE}ms;--intro-leg:${LEG}ms;--intro-knot:${KNOT}ms}`}</style>
+      <style>{`:root{--intro-leg:${LEG}ms;--intro-knot:${KNOT}ms;--intro-title:${TITLE}ms;--intro-foot:${FOOT}ms;--intro-nav:${NAV}ms}`}</style>
       <div className={styles.bg} />
       {/* The thread's crossing. In screen pixels; its path is only known at the hand-off (see `cross`). */}
       <svg ref={leg} className={styles.leg} focusable={false}>
