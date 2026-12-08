@@ -362,6 +362,26 @@ for (const route of ROUTES) {
     await page.context().close();
   }
   {
+    // A window resized, or a phone turned, while it plays: what was measured for the hand-off no longer holds.
+    const page = await open("/", { intro: true, wait: "domcontentloaded" });
+    await page.waitForFunction(() => document.documentElement.classList.contains("lenis") || document.readyState === "complete");
+    await page.waitForTimeout(300);
+    const before = await state(page);
+    await page.setViewportSize({ width: 1440, height: 700 });
+    await page.waitForTimeout(100);
+    const shorter = await state(page);
+    await page.setViewportSize({ width: 1000, height: 700 });
+    await page.waitForTimeout(100);
+    const narrower = await state(page);
+    check("opening carries on when only the height changes, and ends when the width does", before.on && shorter.on && !narrower.on && !narrower.cover && narrower.logo === "visible", JSON.stringify({ before, shorter, narrower }));
+    // Once per session: a reload at the top of the page does not play it again.
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.reload({ waitUntil: "domcontentloaded" });
+    const again = await state(page);
+    check("opening plays once per session: not again on a reload", !again.on && !again.cover && again.logo === "visible", JSON.stringify(again));
+    await page.context().close();
+  }
+  {
     const seen = [];
     for (const [path, opts] of [["/", { reduced: true }], ["/#work", {}], [`/work/${CASES[0]}`, {}]]) {
       const page = await open(path, { ...opts, intro: true, wait: "domcontentloaded" });

@@ -81,7 +81,7 @@ const NAV = GLIDE + MOVE; // the rest of the header, as the name arrives in it
  * and the page arrives behind the name, in order: the headline as the name clears it, the sentence under
  * it, the header's links as the name lands among them. <html> carries "intro-reveal" while that happens
  * (each part takes its delay from it) and "intro-cascade" for good (the line in Act I, once drawn, must
- * not be drawn again). Any key, click, tap or scroll ends it all at once.
+ * not be drawn again). Any key, click, tap or scroll ends it all at once, and so does a change of width.
  */
 export function Intro() {
   const cover = useRef<HTMLDivElement>(null);
@@ -96,10 +96,15 @@ export function Intro() {
     // "scroll" covers a reload part-way down the page: the browser puts the reader back where they were.
     const inputs = ["pointerdown", "keydown", "wheel", "touchmove", "scroll"];
     let over = false;
+    // A window made wider or narrower, or a phone turned: everything measured for the hand-off is off.
+    // (Height alone changes as a phone's toolbars come and go.)
+    const width = innerWidth;
+    const resized = () => innerWidth !== width && skip();
 
     const stop = () => {
       over = true;
       for (const type of inputs) removeEventListener(type, skip);
+      removeEventListener("resize", resized);
     };
     // The cover is gone and the header carries the name.
     const land = () => {
@@ -172,6 +177,7 @@ export function Intro() {
 
     if (scrollY > 0) return skip();
     for (const type of inputs) addEventListener(type, skip, { passive: true });
+    addEventListener("resize", resized);
     // The hand-off is the moment the thread's head runs off the last letter. If that has passed before this
     // script arrived (or the name is not a traced one), it is whenever the writing is finished.
     const head = text.querySelector("[data-exit]")?.getAnimations() ?? [];
