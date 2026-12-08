@@ -2,6 +2,7 @@
 
 import { Fragment, useEffect, useRef } from "react";
 import { site } from "@/content/site";
+import { curved } from "@/lib/line";
 import { signature } from "@/lib/signature";
 import styles from "./Intro.module.css";
 
@@ -31,16 +32,8 @@ const DONE = Math.round(clock);
 const timing = (s: { at: number; ms: number }, lead = 0) => ({ animationDelay: `${s.at - lead}ms`, animationDuration: `${s.ms}ms` });
 const [W, H] = signature.box;
 const EM = signature.size;
-// The trace is a run of straight segments: right for a mask, too angular for a line. Here its corners are
-// rounded: a curve through the middle of each segment, bending at each corner. Only the first bend names
-// its corner; "T" takes the next from the last, which lands exactly on the next corner (so no rounding here).
-const rounded = (d: string) => {
-  const p = d.slice(1).split("L").map((xy) => xy.split(" ").map(Number));
-  if (p.length < 3) return d;
-  const mids = p.slice(1, -1).map(([x, y], i) => `${(x + p[i + 2][0]) / 2} ${(y + p[i + 2][1]) / 2}`);
-  return `M${p[0].join(" ")}Q${p[1].join(" ")} ${mids.join("T")}L${p[p.length - 1].join(" ")}`;
-};
-const thread = signature.pen.map((s) => rounded(s.d));
+// The trace is a run of straight segments: right for a mask, too angular for a line.
+const thread = signature.pen.map((s) => curved(s.d));
 // The masks reach past the box: the swashes do.
 const region = { x: -EM / 2, y: -EM / 2, width: W + EM, height: H + EM };
 // The strokes were traced for one name in one typeface. For any other name, fall back to a plain wipe.

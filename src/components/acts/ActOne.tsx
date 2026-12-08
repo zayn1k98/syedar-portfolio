@@ -6,12 +6,12 @@ import { useScroll, useTransform } from "motion/react";
 import * as m from "motion/react-m";
 import { LINE_X } from "@/config";
 import { site } from "@/content/site";
-import { linePath } from "@/lib/line";
+import { curved, linePath } from "@/lib/line";
 import { Stage3D } from "@/components/Stage3D";
 import styles from "./ActOne.module.css";
 
 const HeroLine = dynamic(() => import("@/components/three/HeroLine"), { ssr: false });
-const still = linePath();
+const still = curved(linePath()); // curves, or Safari breaks the dash it is drawn in by
 
 export function ActOne() {
   const ref = useRef<HTMLElement>(null);

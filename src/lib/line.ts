@@ -35,3 +35,18 @@ export function linePath(tangle = 1): string {
   }
   return d;
 }
+
+/**
+ * The same run of straight segments ("M…L…L…") with its corners rounded: a curve through the middle of
+ * each segment, bending at each corner. Only the first bend names its corner; "T" takes the next from
+ * the last, which lands exactly on the next corner (so the midpoints must not be rounded off).
+ *
+ * A path that is drawn in by its dash needs this even where the corners are too slight to see: Safari
+ * starts the dash again part-way along a path of hundreds of straight segments, and not along curves.
+ */
+export function curved(d: string): string {
+  const p = d.slice(1).split("L").map((xy) => xy.split(" ").map(Number));
+  if (p.length < 3) return d;
+  const mids = p.slice(1, -1).map(([x, y], i) => `${(x + p[i + 2][0]) / 2} ${(y + p[i + 2][1]) / 2}`);
+  return `M${p[0].join(" ")}Q${p[1].join(" ")} ${mids.join("T")}L${p[p.length - 1].join(" ")}`;
+}
