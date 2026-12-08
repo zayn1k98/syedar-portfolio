@@ -150,7 +150,9 @@ export function Intro() {
       Promise.allSettled(arriving().map((a) => a.finished)).then(() => over || done());
     };
 
-    if (scrollY > 0) return skip();
+    // Script was so long coming that CSS has lifted the cover ("bail" in Intro.module.css): the reader has the
+    // page already, and is not to have it taken away again.
+    if (scrollY > 0 || getComputedStyle(el).visibility === "hidden") return skip();
     for (const type of inputs) addEventListener(type, skip, { passive: true });
     addEventListener("resize", resized);
     // Script is here, and will end the opening itself: CSS need not lift the cover (see "bail" in Intro.module.css).

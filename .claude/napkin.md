@@ -74,7 +74,7 @@
 7. **[2026-12-07] `next dev` is not representative for smoothness**
    Do instead: measure and demo on `npm run build && npm run start`; say which URL is dev and which is production.
 8. **[2026-12-08] Data rendered by a server component and handed to a client one is in the document twice (markup, then the framework's payload, too far apart for gzip to fold): the signature made the home page 46.7 KB and cost 150 ms of mobile LCP**
-   Do instead: render heavy static markup from inside the client component that owns it (the signature is rendered by `Intro.tsx`: once in the document, once in its script file), and measure `curl -H "Accept-Encoding: gzip" http://localhost:3211/ | wc -c` before and after any change to the opening (27.1 KB with the thread, 32.7 KB with the pen; LCP 1.06 s mobile, 0.29 s desktop). Within one copy, repeated `d` strings are nearly free and new numbers are not.
+   Do instead: render heavy static markup from inside the client component that owns it (the signature is rendered by `Intro.tsx`: once in the document, once in its script file), and measure `curl -H "Accept-Encoding: gzip" http://localhost:3211/ | wc -c` before and after any change to the opening (27.1 KB with the thread, 32.4 KB with the pen; LCP 1.06 s mobile, 0.29 s desktop). Within one copy, repeated `d` strings are nearly free and new numbers are not.
 
 ## Toolchain
 1. **[2026-12-08] The signature in the opening is paths, not SVG `<text>` (WebKit sets SVG text without kerning), and a mask of soft-edged strokes thins small letters**
