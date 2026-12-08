@@ -47,44 +47,15 @@
   transform-origin: 0 0;
 }
 
-/* The written name: real text, uncovered stroke by stroke through a mask (see Intro.tsx). */
+/* The written name (Signature.tsx) lies over a hidden copy of the name as text, which gives it the signature's exact box. */
 .ghost {
   visibility: hidden;
 }
 
-.ink {
+.name > svg {
   position: absolute;
   inset: 0;
-  width: 100%;
   height: 100%;
-  overflow: visible;
-}
-
-.ink text {
-  fill: currentColor;
-}
-
-/* One stroke of the pen. Nothing shows before its turn (no backwards fill), and it stays once drawn. */
-.stroke {
-  fill: none;
-  stroke: #fff;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-dasharray: 1;
-  stroke-dashoffset: 1;
-  opacity: 0;
-  animation: ink 0s cubic-bezier(0.4, 0.05, 0.35, 0.95) forwards;
-}
-
-@keyframes ink {
-  from {
-    opacity: 1;
-    stroke-dashoffset: 1;
-  }
-  to {
-    opacity: 1;
-    stroke-dashoffset: 0;
-  }
 }
 
 /* The thread's crossing from the last letter to the line in Act I: in screen pixels, over the whole cover.
@@ -111,76 +82,16 @@
   stroke: #000;
 }
 
-/* The thread itself, 1.5px on screen at any size of name. */
-.line {
-  vector-effect: non-scaling-stroke;
-}
-
-/* After the last stroke the whole name is uncovered, so nothing the trace missed is left out. */
-.whole {
-  fill: #fff;
-  opacity: 0;
-  animation: whole 160ms linear forwards;
-}
-
-@keyframes whole {
-  to {
-    opacity: 1;
-  }
-}
-
-/* The thread's head: on the page only while its stroke is being drawn. */
+/* The thread's head: on the page only while the crossing is being drawn (see `cross` in Intro.tsx). */
 .tip {
   fill: none;
   stroke: var(--accent);
   stroke-linecap: round;
-  /* Screen pixels, whatever the drawing's scale: never under 5px across, so a phone shows it too. */
+  /* Screen pixels, whatever the drawing's scale: never under 4px across, as the pen's tip in the name is. */
   vector-effect: non-scaling-stroke;
-  stroke-width: max(5px, 0.05em);
+  stroke-width: max(4px, 0.04em);
   opacity: 0;
   offset-rotate: 0deg;
-  animation: tip 0s cubic-bezier(0.4, 0.05, 0.35, 0.95);
-}
-
-@keyframes tip {
-  from {
-    opacity: 1;
-    offset-distance: 0%;
-  }
-  to {
-    opacity: 1;
-    offset-distance: 100%;
-  }
-}
-
-/* The fallback for a name that has not been traced: a wipe, word by word. Negative insets leave room for the swashes. */
-.wipe {
-  animation: write 1900ms linear 250ms both;
-}
-
-:global(html.intro-out) .wipe {
-  animation: none;
-}
-
-@keyframes write {
-  0% {
-    clip-path: inset(-50% 100% -50% -5%);
-  }
-  21% {
-    clip-path: inset(-50% 75.5% -50% -5%);
-  }
-  27% {
-    clip-path: inset(-50% 75.5% -50% -5%);
-  }
-  57% {
-    clip-path: inset(-50% 39% -50% -5%);
-  }
-  63% {
-    clip-path: inset(-50% 39% -50% -5%);
-  }
-  100% {
-    clip-path: inset(-50% -5% -50% -5%);
-  }
 }
 
 @keyframes bail {

@@ -221,10 +221,11 @@ for (const route of ROUTES) {
           // moment before the move ends.)
           const written = () => {
             const box = name.getBoundingClientRect();
-            return [...document.querySelectorAll("[data-intro] text")].flatMap((t) => {
-              const m = t.getScreenCTM();
-              return [0, t.getNumberOfChars() - 1].map((i) => (t.getStartPositionOfChar(i).matrixTransform(m).x - box.left) / box.width);
-            });
+            const m = svg.getScreenCTM();
+            // Each letter is a path, put at its own start: translate(x baseline).
+            const starts = outlines.map((p) => (new DOMPoint(parseFloat(p.getAttribute("transform").slice(10)), 0).matrixTransform(m).x - box.left) / box.width);
+            let at = 0;
+            return logo.textContent.split(" ").flatMap((w) => [starts[at], starts[(at += w.length) - 1]]);
           };
           const signed = () => {
             const box = logo.getBoundingClientRect();
@@ -246,17 +247,27 @@ for (const route of ROUTES) {
           let inked = 0;
           let leftAt = 0;
           let knotHeld = null;
-          let threadSeen = 0;
-          let threadLeft = 0;
+          let ordered = true;
+          let tipSeen = 0;
+          let tipOff = 0;
+          let tipGone = null;
+          let unmasked = null;
           let cross = {};
           let covered = 1;
           let early = null;
           const under = new Set();
           const words = new Set();
-          // "No line crosses the name": the least distance, in px, from the name's letters (the pen strokes
-          // they were traced as, moved and scaled with the name) to the part of the line in Act I drawn so far.
+          // The signature: its letters' outlines, the pieces of the pen's strokes in the order they are written, and the pen's tip.
           const svg = name.querySelector("svg");
-          const letters = [...document.querySelectorAll("#intro-ink path")].flatMap((p) => (p.getAttribute("d") ?? "").slice(1).split("L").map((xy) => xy.split(" ").map(Number))).filter((q) => q.length === 2);
+          const outlines = [...svg.querySelectorAll(":scope > g > path")];
+          const pieces = [...svg.querySelectorAll("[data-stroke] path")];
+          const tip = svg.querySelector("[data-tip]");
+          // "No line crosses the name": the least distance, in px, from the name's letters (points along the pen
+          // strokes that write them, moved and scaled with the name) to the part of the line in Act I drawn so far.
+          const letters = pieces.flatMap((p) => {
+            const steps = Math.ceil(p.getTotalLength() / 12);
+            return Array.from({ length: steps + 1 }, (_, i) => p.getPointAtLength((p.getTotalLength() * i) / steps)).map((q) => [q.x, q.y]);
+          });
           const line = document.querySelector("#story path.thread");
           const lineAt = Array.from({ length: 1501 }, (_, i) => line.getPointAtLength((line.getTotalLength() * i) / 1500).matrixTransform(line.getScreenCTM()));
           let apart = Infinity;
@@ -264,20 +275,26 @@ for (const route of ROUTES) {
           const knot = () => parseFloat(getComputedStyle(document.querySelector("#story path.thread")).strokeDashoffset);
           const t0 = performance.now();
           const tick = () => {
-            if (performance.now() - t0 > 9000) return done({ moved, ms: 9000, dx: 99, dy: 99, dw: 99 }); // never hang the run
+            if (performance.now() - t0 > 12000) return done({ moved, ms: 12000, dx: 99, dy: 99, dw: 99 }); // never hang the run
             const c = document.documentElement.classList;
-            // How much of the name the pen has uncovered: the strokes of the mask that have had their turn.
+            // How much of the name the pen has written: the pieces drawn to their ends. They come in order:
+            // nothing of a piece shows until every piece before it is whole.
             const off = (p) => parseFloat(getComputedStyle(p).strokeDashoffset);
-            const strokes = [...document.querySelectorAll("#intro-ink path")];
-            const drawn = strokes.filter((p) => off(p) < 0.001).length / (strokes.length || 1);
-            // The thread: each stroke has a window that its head opens and the ink behind it closes.
-            // `open` is how many windows show any of it at this moment.
-            const open = [...document.querySelectorAll("#intro-thread path[data-spent]")].filter((spent) => off(spent) - off(spent.previousElementSibling) > 0.02).length;
-            // (The hand-off comes a moment before the ink reaches the end: the thread runs ahead of it.)
-            inked = Math.max(inked, drawn);
-            threadSeen = Math.max(threadSeen, open);
-            if (drawn === 1) threadLeft = Math.max(threadLeft, open);
-            // While the name is being written the cover is opaque: the name and the thread are all there is.
+            const done_ = pieces.map((p) => (getComputedStyle(p).visibility !== "visible" ? 0 : off(p) < 0.5 ? 2 : 1));
+            const begun = done_.findLastIndex((v) => v > 0);
+            if (done_.slice(0, Math.max(0, begun)).some((v) => v < 2)) ordered = false;
+            inked = Math.max(inked, done_.filter((v) => v === 2).length / pieces.length);
+            // The pen's tip rides the end of the line it is drawing. `tipOff`: the furthest it is seen from
+            // there, in the signature's units (2630 wide), while it is down.
+            const tipStyle = getComputedStyle(tip);
+            const lit = tipStyle.display === "none" ? 0 : +tipStyle.opacity;
+            if (c.contains("intro") && lit > 0.99 && done_[begun] === 1) {
+              const end = pieces[begun].getPointAtLength(pieces[begun].dataset.len - off(pieces[begun]));
+              const [x, y] = tip.getAttribute("transform").slice(10).split(/[ )]/).map(Number);
+              tipOff = Math.max(tipOff, Math.hypot(end.x - x, end.y - y));
+              tipSeen++;
+            }
+            // While the name is being written the cover is opaque: the name and the pen's tip are all there is.
             if (c.contains("intro")) covered = Math.min(covered, +getComputedStyle(document.querySelector("[data-intro] > div")).opacity);
             words.add(document.querySelector("h1 em").textContent);
             if (c.contains("intro-out")) {
@@ -285,6 +302,9 @@ for (const route of ROUTES) {
               // is (its box and its letters' own boxes, which the swashes reach into).
               const seen = Object.entries(window.__parts()).filter(([, r]) => r);
               early ??= seen.map(([k]) => k);
+              // By now the pen is gone, and the name is the plain outlines: the mask is off.
+              tipGone ??= lit === 0;
+              unmasked ??= svg.hasAttribute("data-written") && getComputedStyle(outlines[0].parentElement).maskImage === "none";
               const m = svg.getScreenCTM();
               const drawnTo = Math.round((1 - knot()) * 1500);
               if (drawnTo > 0)
@@ -292,7 +312,7 @@ for (const route of ROUTES) {
                   const q = new DOMPoint(x, y).matrixTransform(m);
                   for (let i = 0; i <= drawnTo; i++) apart = Math.min(apart, Math.hypot(lineAt[i].x - q.x, lineAt[i].y - q.y));
                 }
-              for (const box of [name, ...document.querySelectorAll("[data-intro] text")].map((el) => el.getBoundingClientRect()))
+              for (const box of [name, ...outlines].map((el) => el.getBoundingClientRect()))
                 for (const [k, r] of seen) if (Math.min(box.right, r.right) - Math.max(box.left, r.left) > 1 && Math.min(box.bottom, r.bottom) - Math.max(box.top, r.top) > 1) under.add(k);
               const [legHead, legTail] = document.querySelectorAll("#intro-leg path");
               if (!moved) {
@@ -301,7 +321,7 @@ for (const route of ROUTES) {
                 // The crossing, measured before the name sets off: from the end of the last letter's stroke
                 // to the first point of the line in Act I, arriving there heading straight down.
                 const at = (p, len) => p.getPointAtLength(len).matrixTransform(p.getScreenCTM());
-                const pen = [...document.querySelectorAll("#intro-thread path[data-spent]")].at(-1);
+                const pen = pieces.at(-1);
                 const line = document.querySelector("[data-intro] > svg > path.thread");
                 const still = document.querySelector("#story path.thread");
                 const length = line.getTotalLength();
@@ -319,7 +339,7 @@ for (const route of ROUTES) {
               const to = logo.getBoundingClientRect();
               const edges = signed();
               // `glyphs`: how far, in px at the signature's size, the first and last letter of each written word are from the signature's own.
-              const landed = { moved, ms: Math.round(performance.now() - t0), leftAt, inked, covered, key: [...words].join(), apart: Math.round(apart), threadSeen, threadLeft, cross, knotHeld, early, under: [...under], dx: last && Math.round(last.left - to.left), dy: last && Math.round(last.top - to.top), dw: last && Math.round(last.width - to.width), glyphs: ink && ink.map((x, i) => Math.round((x - edges[i]) * to.width * 10) / 10) };
+              const landed = { moved, ms: Math.round(performance.now() - t0), leftAt, inked, covered, key: [...words].join(), apart: Math.round(apart), ordered, tipSeen, tipOff: Math.round(tipOff * 10) / 10, tipGone, unmasked, cross, knotHeld, early, under: [...under], dx: last && Math.round(last.left - to.left), dy: last && Math.round(last.top - to.top), dw: last && Math.round(last.width - to.width), glyphs: ink && ink.map((x, i) => Math.round((x - edges[i]) * to.width * 10) / 10) };
               // The opening is over once the line is drawn. Only then may the 3D scenes be set up.
               const finish = () => done({ ...landed, knotDrawn: knot(), endAt: Math.round(performance.now()), late: Object.entries(window.__parts()).filter(([, r]) => !r).map(([k]) => k), revealing: c.contains("intro-reveal"), canvases: document.querySelectorAll("canvas").length });
               addEventListener("intro:end", finish, { once: true });
@@ -343,8 +363,8 @@ for (const route of ROUTES) {
     // line drawn in by its dash would appear in several places at once. Curves are dashed as one run.
     const straights = await page.evaluate(() => Math.max(...[...document.querySelectorAll("#story path.thread, [data-intro] path")].map((p) => (p.getAttribute("d")?.match(/L/g) ?? []).length)));
     const joined = land.cross && land.cross.from <= 1.5 && land.cross.to <= 1.5 && land.cross.lean <= 0.5 && land.cross.falls && land.cross.top >= 8 && land.cross.seen && land.cross.gone;
-    const ok = land.inked === 1 && land.covered === 1 && land.key === "Figuring" && land.early?.length === 0 && land.under.length === 0 && land.apart >= 20 && land.late?.length === 0 && land.revealing === false && straights < 120 && land.threadSeen > 0 && land.threadLeft === 0 && joined && land.leftAt > 1750 && land.knotHeld === 1 && land.knotDrawn < 0.02 && land.glyphs?.length === 6 && land.glyphs.every((v) => Math.abs(v) <= 1) && start.on && start.cover && start.logo === "hidden" && land.moved && Math.abs(land.dx) <= 3 && Math.abs(land.dy) <= 3 && Math.abs(land.dw) <= 4 && !end.on && !end.cover && end.logo === "visible" && names === 1 && before3D === 0 && after3D && !page.problems.length;
-    check(`opening @${width} ${theme}: the thread writes the name stroke by stroke and leaves nothing of itself on it, then crosses from the end of the last letter into the first point of the line in Act I (straight down, on screen), which waits for it and is then drawn; no part of that line is drawn within 20px of the name's letters; the cover is opaque until then, and the page arrives after it, never where the name still is, with the key word never scrambled; the name lands letter on letter on the signature and leaves one name; 3D is set up only afterwards`, ok, JSON.stringify({ start, land, end, straights, names, before3D, after3D, problems: page.problems }));
+    const ok = land.inked === 1 && land.covered === 1 && land.key === "Figuring" && land.early?.length === 0 && land.under.length === 0 && land.apart >= 20 && land.late?.length === 0 && land.revealing === false && straights < 120 && land.ordered && land.tipSeen > 5 && land.tipOff <= 1 && land.tipGone && land.unmasked && joined && land.leftAt > 3300 && land.knotHeld === 1 && land.knotDrawn < 0.02 && land.glyphs?.length === 6 && land.glyphs.every((v) => Math.abs(v) <= 1) && start.on && start.cover && start.logo === "hidden" && land.moved && Math.abs(land.dx) <= 3 && Math.abs(land.dy) <= 3 && Math.abs(land.dw) <= 4 && !end.on && !end.cover && end.logo === "visible" && names === 1 && before3D === 0 && after3D && !page.problems.length;
+    check(`opening @${width} ${theme}: the pen writes the name piece by piece, in order, its tip on the end of the line, and is gone when the name is whole and its mask is off; then a thread crosses from the end of the last letter into the first point of the line in Act I (straight down, on screen), which waits for it and is then drawn; no part of that line is drawn within 20px of the name's letters; the cover is opaque until then, and the page arrives after it, never where the name still is, with the key word never scrambled; the name lands letter on letter on the signature and leaves one name; 3D is set up only afterwards`, ok, JSON.stringify({ start, land, end, straights, names, before3D, after3D, problems: page.problems }));
     await page.context().close();
   }
   {
