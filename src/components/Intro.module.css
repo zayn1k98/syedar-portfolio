@@ -46,7 +46,7 @@
 }
 
 :global(html.intro-out) .name {
-  transition: transform 900ms var(--ease-in-out);
+  transition: transform var(--intro-move) var(--ease-in-out);
 }
 
 /* The written name: real text, uncovered stroke by stroke through a mask (see Intro.tsx). */

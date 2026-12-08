@@ -37,12 +37,36 @@
 .still {
   stroke-width: calc(1.5 * 1000 / var(--form-n));
   stroke-dasharray: 1;
+}
+
+/* On a load without the opening the line draws at once. (Under the opening's cover it simply waits.) */
+:global(html:not(.intro)) .still {
   animation: draw var(--dur-l) var(--ease-out) both;
 }
 
 @keyframes draw {
   from {
     stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+/* After the opening it stays undrawn until the name has landed, then is drawn from its top at a steady
+   pace (timings: Intro.tsx). The knot is the first 44% of the path's length (see linePoint); the rest is
+   the tail, which picks up speed from there and leaves through the bottom of the screen. */
+:global(html.intro-cascade) .still {
+  animation: knot var(--intro-knot) linear var(--intro-move) both;
+}
+
+@keyframes knot {
+  from {
+    stroke-dashoffset: 1;
+  }
+  75% {
+    stroke-dashoffset: 0.56;
+    animation-timing-function: cubic-bezier(0.5, 0.13, 1, 1);
   }
   to {
     stroke-dashoffset: 0;

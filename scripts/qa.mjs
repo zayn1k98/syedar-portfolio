@@ -177,7 +177,8 @@ for (const route of ROUTES) {
     page.waitForSelector("canvas", { state: "attached", timeout: 4000 }).then(() => true, () => false);
   const state = (page) =>
     page.evaluate(() => ({
-      on: /\bintro/.test(document.documentElement.className),
+      // "intro-cascade" stays on <html> afterwards by design; these two are the opening itself.
+      on: ["intro", "intro-out"].some((c) => document.documentElement.classList.contains(c)),
       cover: Boolean(document.querySelector("[data-intro] span")?.getClientRects().length),
       logo: getComputedStyle(document.querySelector("header a")).visibility,
     }));
@@ -219,6 +220,9 @@ for (const route of ROUTES) {
           let moved = false;
           let inked = 0;
           let leftAt = 0;
+          let knotHeld = null;
+          // How much of the line in Act I is still to be drawn: 1 is none of it, 0 is all of it.
+          const knot = () => parseFloat(getComputedStyle(document.querySelector("#story path.thread")).strokeDashoffset);
           const t0 = performance.now();
           const tick = () => {
             if (performance.now() - t0 > 9000) return done({ moved, ms: 9000, dx: 99, dy: 99, dw: 99 }); // never hang the run
@@ -230,6 +234,7 @@ for (const route of ROUTES) {
             if (c.contains("intro-out")) {
               if (!moved) leftAt = Math.round(performance.now());
               moved = true;
+              knotHeld = knot();
               last = name.getBoundingClientRect().toJSON();
               ink = written();
             }
@@ -237,7 +242,11 @@ for (const route of ROUTES) {
               const to = logo.getBoundingClientRect();
               const edges = signed();
               // `glyphs`: how far, in px at the signature's size, the first and last letter of each written word are from the signature's own.
-              return done({ moved, ms: Math.round(performance.now() - t0), leftAt, inked, dx: last && Math.round(last.left - to.left), dy: last && Math.round(last.top - to.top), dw: last && Math.round(last.width - to.width), glyphs: ink && ink.map((x, i) => Math.round((x - edges[i]) * to.width * 10) / 10) });
+              const landed = { moved, ms: Math.round(performance.now() - t0), leftAt, inked, knotHeld, dx: last && Math.round(last.left - to.left), dy: last && Math.round(last.top - to.top), dw: last && Math.round(last.width - to.width), glyphs: ink && ink.map((x, i) => Math.round((x - edges[i]) * to.width * 10) / 10) };
+              // The opening is over once the line is drawn. Only then may the 3D scenes be set up.
+              const finish = () => done({ ...landed, knotDrawn: knot(), endAt: Math.round(performance.now()), canvases: document.querySelectorAll("canvas").length });
+              addEventListener("intro:end", finish, { once: true });
+              return setTimeout(finish, 3000);
             }
             requestAnimationFrame(tick);
           };
@@ -245,7 +254,7 @@ for (const route of ROUTES) {
         }),
     );
     const end = await state(page);
-    const before3D = await page.evaluate(() => document.querySelectorAll("canvas").length);
+    const before3D = land.canvases;
     const after3D = await scene(page);
     const names = await page.evaluate(() => {
       const tw = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
@@ -253,8 +262,8 @@ for (const route of ROUTES) {
       for (let t; (t = tw.nextNode()); ) if (t.textContent.includes("Syed Abdur Rahman") && t.parentElement.getClientRects().length && !t.parentElement.closest(".sr-only") && t.parentElement.closest("header, #story, [data-intro]")) n++;
       return n;
     });
-    const ok = land.inked === 1 && land.leftAt > 2500 && land.glyphs?.length === 6 && land.glyphs.every((v) => Math.abs(v) <= 1) && start.on && start.cover && start.logo === "hidden" && land.moved && Math.abs(land.dx) <= 3 && Math.abs(land.dy) <= 3 && Math.abs(land.dw) <= 4 && !end.on && !end.cover && end.logo === "visible" && names === 1 && before3D === 0 && after3D && !page.problems.length;
-    check(`opening @${width} ${theme}: the name is written stroke by stroke to the end, lands letter on letter on the signature and leaves one name; 3D is set up only afterwards`, ok, JSON.stringify({ start, land, end, names, before3D, after3D, problems: page.problems }));
+    const ok = land.inked === 1 && land.leftAt > 2500 && land.knotHeld === 1 && land.knotDrawn < 0.02 && land.glyphs?.length === 6 && land.glyphs.every((v) => Math.abs(v) <= 1) && start.on && start.cover && start.logo === "hidden" && land.moved && Math.abs(land.dx) <= 3 && Math.abs(land.dy) <= 3 && Math.abs(land.dw) <= 4 && !end.on && !end.cover && end.logo === "visible" && names === 1 && before3D === 0 && after3D && !page.problems.length;
+    check(`opening @${width} ${theme}: the name is written stroke by stroke to the end, lands letter on letter on the signature and leaves one name; the line in Act I waits for it, then is drawn; 3D is set up only afterwards`, ok, JSON.stringify({ start, land, end, names, before3D, after3D, problems: page.problems }));
     await page.context().close();
   }
   {
@@ -267,6 +276,20 @@ for (const route of ROUTES) {
     const after = await state(page);
     const after3D = await scene(page);
     check("opening can be skipped with a key, and 3D is then set up", before.on && !after.on && !after.cover && after.logo === "visible" && after3D, JSON.stringify({ before, after, after3D }));
+    await page.context().close();
+  }
+  {
+    // Skipped later, once the name has landed and the line is being drawn: the line is complete at once.
+    const page = await open("/", { intro: true, wait: "domcontentloaded" });
+    const knot = () => page.evaluate(() => parseFloat(getComputedStyle(document.querySelector("#story path.thread")).strokeDashoffset));
+    await page.waitForFunction(() => document.documentElement.className.split(" ").filter((c) => c.startsWith("intro")).join() === "intro-cascade", null, { timeout: 8000 });
+    await page.waitForTimeout(250);
+    const mid = await knot();
+    await page.keyboard.press("ArrowDown");
+    await page.waitForTimeout(100);
+    const after = await knot();
+    const after3D = await scene(page);
+    check("opening skipped while the line is being drawn: the line is whole at once, and 3D is then set up", mid < 1 && mid > 0.3 && after < 0.001 && after3D && !page.problems.length, JSON.stringify({ mid, after, after3D, problems: page.problems }));
     await page.context().close();
   }
   {

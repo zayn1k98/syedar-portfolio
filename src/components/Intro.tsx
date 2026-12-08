@@ -6,7 +6,9 @@ import { signature } from "@/lib/signature";
 import styles from "./Intro.module.css";
 
 const HOLD = 350; // a beat with the finished signature before it moves
-const MOVE = 900; // keep in step with the transition in Intro.module.css
+// The rest of the opening, counted from the moment the name sets off. CSS reads these as --intro-* (see below).
+const MOVE = 900; // the name's journey to the header
+const KNOT = 900; // then the line in Act I is drawn from its top (ActOne.module.css)
 
 // The writing. Each pen stroke takes time by its length (short ones a little longer than their share,
 // as a hand does), with a short lift between strokes and a longer one between words.
@@ -47,7 +49,9 @@ const traced = signature.name === site.name;
  * The head script decides whether it plays (class "intro" on <html>), CSS does the writing, and
  * this component only does the move. So the page underneath is painted from the first frame, a
  * slow device never waits on script to see the name, and if script never runs CSS lifts the cover.
- * Any key, click, tap or scroll ends it at once.
+ *
+ * From the move on, <html> carries "intro-cascade" for good: what the page brings in after the name
+ * (the line in Act I, so far) takes its delay from it. Any key, click, tap or scroll ends it all at once.
  */
 export function Intro() {
   const cover = useRef<HTMLDivElement>(null);
@@ -60,50 +64,64 @@ export function Intro() {
     if (!el || !text || !root.classList.contains("intro")) return;
     // "scroll" covers a reload part-way down the page: the browser puts the reader back where they were.
     const inputs = ["pointerdown", "keydown", "wheel", "touchmove", "scroll"];
-    let timer = 0;
+    let timers: number[] = [];
     let over = false;
 
     const stop = () => {
       over = true;
-      clearTimeout(timer);
-      for (const type of inputs) removeEventListener(type, end);
+      timers.forEach(clearTimeout);
+      for (const type of inputs) removeEventListener(type, skip);
     };
-    const end = () => {
-      if (over) return;
-      stop();
+    // The cover is gone and the header carries the name.
+    const land = () => {
       root.classList.remove("intro", "intro-out");
       el.hidden = true;
       dispatchEvent(new Event("intro:out"));
-      // Nothing of the opening is left on screen: heavy work elsewhere may start (see Stage3D).
+    };
+    // Nothing of the opening is left to play: heavy work elsewhere may start (see Stage3D).
+    const done = () => {
+      stop();
       dispatchEvent(new Event("intro:end"));
+    };
+    const skip = () => {
+      if (over) return;
+      land();
+      // Whatever the name's move had set going arrives at once. (A looping animation cannot be finished.)
+      if (root.classList.contains("intro-cascade"))
+        for (const a of document.getAnimations())
+          if (a instanceof CSSAnimation && a.effect?.getComputedTiming().endTime !== Infinity) a.finish();
+      done();
     };
 
     const leave = () => {
       const logo = document.querySelector<HTMLElement>("header a");
       // The header is only where the name should land while the page is at the top.
-      if (over || !logo || scrollY > 0) return end();
+      if (over || !logo || scrollY > 0) return skip();
       const from = text.getBoundingClientRect();
       const to = logo.getBoundingClientRect();
       text.style.transform = `translate(${to.left - from.left}px, ${to.top - from.top}px) scale(${to.width / from.width})`;
       root.classList.replace("intro", "intro-out");
+      root.classList.add("intro-cascade");
       dispatchEvent(new Event("intro:out"));
-      timer = window.setTimeout(end, MOVE);
+      // A few frames' grace at the end: the animations start a frame after these timers do.
+      timers = [window.setTimeout(land, MOVE), window.setTimeout(done, MOVE + KNOT + 100)];
     };
 
-    if (scrollY > 0) return end();
-    for (const type of inputs) addEventListener(type, end, { passive: true });
+    if (scrollY > 0) return skip();
+    for (const type of inputs) addEventListener(type, skip, { passive: true });
     // Wait for the writing, however much of it had already played before this script arrived.
     Promise.all(text.getAnimations({ subtree: true }).map((a) => a.finished)).then(() => {
       if (over) return;
-      timer = window.setTimeout(leave, HOLD);
-    }, end);
+      timers = [window.setTimeout(leave, HOLD)];
+    }, skip);
     // Unmounted while still writing: stand down and leave the classes, so a remount (React's development
-    // double-run, for one) picks the opening up again. Unmounted mid-move: finish, or the logo stays hidden.
-    return () => (root.classList.contains("intro-out") ? end() : stop());
+    // double-run, for one) picks the opening up again. Unmounted later: finish, or the logo stays hidden.
+    return () => (root.classList.contains("intro") ? stop() : skip());
   }, []);
 
   return (
     <div ref={cover} className={styles.intro} data-intro aria-hidden>
+      <style>{`:root{--intro-move:${MOVE}ms;--intro-knot:${KNOT}ms}`}</style>
       <div className={styles.bg} />
       <span ref={name} className={traced ? styles.name : `${styles.name} ${styles.wipe}`}>
         {traced ? (
