@@ -87,8 +87,9 @@ export function Intro() {
       root.classList.remove("intro-reveal");
       dispatchEvent(new Event("intro:end"));
     };
-    // What the hand-off sets going on the page. (A looping animation never ends, and cannot be finished.)
-    const arriving = () => document.getAnimations().filter((a) => a instanceof CSSAnimation && a.effect?.getComputedTiming().endTime !== Infinity);
+    // What the hand-off sets going on the page. (A looping animation never ends, and cannot be finished; one
+    // driven by scrolling, like the line in each act, arrives with the scroll and not with time.)
+    const arriving = () => document.getAnimations().filter((a) => a instanceof CSSAnimation && a.timeline === document.timeline && a.effect?.getComputedTiming().endTime !== Infinity);
     const skip = () => {
       if (over) return;
       land();

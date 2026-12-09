@@ -394,7 +394,7 @@ for (const route of ROUTES) {
     await page.waitForTimeout(100);
     const after = await knot();
     // Everything that was still on its way is in place, and at rest.
-    const late = await page.evaluate(`Object.entries((${parts})()).filter(([, r]) => !r).map(([k]) => k).concat(document.getAnimations().filter((a) => a.animationName && a.playState === "running" && a.effect.getComputedTiming().endTime !== Infinity).map((a) => a.animationName), [...document.documentElement.classList].filter((c) => c === "intro-reveal"))`);
+    const late = await page.evaluate(`Object.entries((${parts})()).filter(([, r]) => !r).map(([k]) => k).concat(document.getAnimations().filter((a) => a.animationName && a.timeline === document.timeline && a.playState === "running" && a.effect.getComputedTiming().endTime !== Infinity).map((a) => a.animationName), [...document.documentElement.classList].filter((c) => c === "intro-reveal"))`);
     const after3D = await scene(page);
     check("opening skipped while the page is arriving: the line is whole and every part in place at once, and 3D is then set up", mid < 1 && mid > 0.3 && after < 0.001 && !late.length && after3D && !page.problems.length, JSON.stringify({ mid, after, late, after3D, problems: page.problems }));
     await page.context().close();
