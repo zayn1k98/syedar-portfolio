@@ -8,7 +8,7 @@ Environment: Next.js 16.5.0, React 19.3.1, Node 26.13, Google Chrome 158, Playwr
 
 Measured after items 1 to 18 of the design audit (branch `design-audit`), on the production build, Chrome 158 and Playwright WebKit 27.2, on mains power. The sections below this one are from earlier builds unless they say otherwise.
 
-**Automated checks.** 87 of 87 in Chrome and 87 of 87 in WebKit.
+**Automated checks.** 89 of 89 in Chrome and 89 of 89 in WebKit. The two new checks are for the written last line: once in view it is written, over its own text, and with reduced motion it is there at once. ESLint and `tsc --noEmit` are clean on the project's code. ESLint does flag files in the installed skill folders (`.agents/`, `.claude/skills/`), which are not part of the site.
 
 The first Chrome run of this build failed the opening at 1440 and 390. That was a regression from drawing each act's line with a scroll-driven CSS animation. The opening ends once every animation it set going has finished, and it counted those lines too, but they finish only at the bottom of the page. So with no input the opening never ended and the knot's 3D scene was never set up, and a scroll that cut it short finished the lines, unhooking them from the scroll. Fixed: the opening, and the QA check for an opening cut short, now count only time-based animations. After a cut-short opening, the lines were checked to follow the scroll in both engines.
 
@@ -22,7 +22,14 @@ The first Chrome run of this build failed the opening at 1440 and 390. That was 
 | `/work/alumni-connect` | 100 100 100 100 | 100 100 100 100 | 1.1 s / 0.3 s | 0 | 10 / 0 ms |
 | `/work/remote-vehicle-inspection` | 100 100 100 100 | 100 100 100 100 | 1.1 s / 0.3 s | 0 | 10 / 0 ms |
 
-Scores are performance, accessibility, best practices, SEO. Case studies' mobile LCP is 1.1 s, against 0.9 s in the iteration 3 table below.
+Scores are performance, accessibility, best practices, SEO. These runs were made on a build that put the last line's drawing into every page's HTML. That raised the home document from 32.4 to 42.5 KB gzip and case studies' mobile LCP from 0.9 to 1.1 s. The drawing is now made in the browser only, and two runs on that build gave:
+
+| Route | Mobile | LCP | CLS | TBT | Document | Scripts |
+|---|---|---|---|---|---|---|
+| `/` | 100 100 100 100 | 1.1 s | 0 | 40 ms | 32.6 KB | 255 KB |
+| `/work/alumni-connect` | 100 100 100 100 | 0.9 s | 0 | 10 ms | 10.3 KB | 267 KB |
+
+Scripts are as Lighthouse counts them, transferred. The case-study figure is higher than the 217 KB measured in iteration 3, which was before the pen opening; I have not broken the difference down.
 
 **Scrolling at 120 Hz** (`HEADED=1 npm run perf:scroll`, top to bottom):
 
@@ -35,12 +42,13 @@ Scores are performance, accessibility, best practices, SEO. Case studies' mobile
 No task reached the 8.3 ms frame. Before the audit, the home page was median 8.3 ms, p99 9.3 ms, max 10.5 ms, longest task 5.8 ms.
 
 **The written last line** (item 16):
-- **Speed and trigger.** Both engines write it in about 1.5 s, once, when it is fully in view. Checked at 1440x900, 390x844, 320x640, at 1440x2400 (where it is in view at the bottom of the page), and at the end of a case study at 1440 and 390.
-- **Layout and reduced motion.** No horizontal overflow at any of those sizes. With reduced motion it is there at once.
+- **Speed and trigger.** Both engines write it in about 1.5 s, once, when half of it is in view. Checked at 1440x900, 390x844, 320x640, at 1440x2400 (where it is in view at the bottom of the page), and at the end of a case study at 1440 and 390. It was also checked at 280x600, at 390 with the root font at 200%, and in the dark theme.
+- **Layout.** No horizontal overflow at any QA size. Its size is capped to the page's width, so at 280 and with the 200% font it still ends inside the screen. The page itself overflows at those two sizes (22 and 142 px), from other elements. At 280, below the 320 px minimum, the line of Act V comes to rest across it.
+- **Without script and with reduced motion.** Without script it is the plain text, in the secondary colour. With reduced motion it is there at once.
 - **Fidelity.** The written line covers the text it lies over: 2378 of 2383 text pixels at 1440.
 - **The tracer's gates.** The outlines match the browser's own drawing (0 pixels apart away from an edge). The strokes leave 0 ink uncovered. 3.16% of the ink shows early, where strokes cross; the limit is 3.5%.
 - **The name.** Retraced with the changed tracer, the name's data comes out byte-for-byte the same.
-- **GSAP.** On a case study, GSAP arrives with the page's scripts, but the 404 page loads the same file too and has neither the opening nor this line. It is the header link's prefetch of the home page, not this change.
+- **GSAP.** The line imports the pen's script only when it comes into view. In practice the browser usually has it already. GSAP's file is not among a case study's own script tags, but it loads soon after the page, as it does on the 404 page, which has neither the opening nor this line. That fits the header link prefetching the home page; I have not confirmed the cause.
 
 **Design detector** (Impeccable, 5 pages at 1440x900 and 390x844):
 
@@ -54,7 +62,7 @@ No task reached the 8.3 ms frame. Before the audit, the home page was median 8.3
 
 **Contrast.** `npm run check:contrast`: 22 of 22 pairs pass in both themes (the palette did not change).
 
-**Not measured for this build.** Firefox. A real phone. Frame times during the theme switch's ink circle and during the title morph. The 60 Hz runs.
+**Not measured for this build.** Firefox. A real phone. Frame times during the theme switch's ink circle, the title morph and the writing of the last line (the scroll runs end as it starts). The 60 Hz runs. The 120 Hz runs and the detector were made before the last line was moved out of the HTML. Nobody has watched the last line being written in a real window, at real speed.
 
 ## Build
 
