@@ -4,6 +4,58 @@ Measured on 7 December 2026 against the production build (`npm run build`, then 
 
 Environment: Next.js 16.5.0, React 19.3.1, Node 26.13, Google Chrome 158, Playwright WebKit 27.2 (Safari's engine), Lighthouse 13.7, macOS.
 
+## Design audit build (9 December 2026)
+
+Measured after items 1 to 18 of the design audit (branch `design-audit`), on the production build, Chrome 158 and Playwright WebKit 27.2, on mains power. The sections below this one are from earlier builds unless they say otherwise.
+
+**Automated checks.** 87 of 87 in Chrome and 87 of 87 in WebKit.
+
+The first Chrome run of this build failed the opening at 1440 and 390. That was a regression from drawing each act's line with a scroll-driven CSS animation. The opening ends once every animation it set going has finished, and it counted those lines too, but they finish only at the bottom of the page. So with no input the opening never ended and the knot's 3D scene was never set up, and a scroll that cut it short finished the lines, unhooking them from the scroll. Fixed: the opening, and the QA check for an opening cut short, now count only time-based animations. After a cut-short opening, the lines were checked to follow the scroll in both engines.
+
+**Lighthouse** (13.7, one run per route and preset, light theme):
+
+| Route | Mobile | Desktop | LCP (mobile / desktop) | CLS | TBT (mobile / desktop) |
+|---|---|---|---|---|---|
+| `/` | 100 100 100 100 | 100 100 100 100 | 1.1 s / 0.3 s | 0 | 50 / 0 ms |
+| `/work/student-experience` | 100 100 100 100 | 100 100 100 100 | 1.1 s / 0.3 s | 0 | 10 / 0 ms |
+| `/work/driver-identity-verification` | 100 100 100 100 | 100 100 100 100 | 1.1 s / 0.3 s | 0 | 40 / 0 ms |
+| `/work/alumni-connect` | 100 100 100 100 | 100 100 100 100 | 1.1 s / 0.3 s | 0 | 10 / 0 ms |
+| `/work/remote-vehicle-inspection` | 100 100 100 100 | 100 100 100 100 | 1.1 s / 0.3 s | 0 | 10 / 0 ms |
+
+Scores are performance, accessibility, best practices, SEO. Case studies' mobile LCP is 1.1 s, against 0.9 s in the iteration 3 table below.
+
+**Scrolling at 120 Hz** (`HEADED=1 npm run perf:scroll`, top to bottom):
+
+| Route | Frames | Median | p99 | Max | Over 12 ms | Longest main-thread task |
+|---|---|---|---|---|---|---|
+| `/` light | 1388 | 8.3 ms | 9.3 ms | 9.6 ms | 0 | 6.0 ms |
+| `/` dark | 1400 | 8.3 ms | 9.3 ms | 10.8 ms | 0 | 5.9 ms |
+| `/work/remote-vehicle-inspection` light | 647 | 8.3 ms | 9.3 ms | 9.3 ms | 0 | 5.9 ms |
+
+No task reached the 8.3 ms frame. Before the audit, the home page was median 8.3 ms, p99 9.3 ms, max 10.5 ms, longest task 5.8 ms.
+
+**The written last line** (item 16):
+- **Speed and trigger.** Both engines write it in about 1.5 s, once, when it is fully in view. Checked at 1440x900, 390x844, 320x640, at 1440x2400 (where it is in view at the bottom of the page), and at the end of a case study at 1440 and 390.
+- **Layout and reduced motion.** No horizontal overflow at any of those sizes. With reduced motion it is there at once.
+- **Fidelity.** The written line covers the text it lies over: 2378 of 2383 text pixels at 1440.
+- **The tracer's gates.** The outlines match the browser's own drawing (0 pixels apart away from an edge). The strokes leave 0 ink uncovered. 3.16% of the ink shows early, where strokes cross; the limit is 3.5%.
+- **The name.** Retraced with the changed tracer, the name's data comes out byte-for-byte the same.
+- **GSAP.** On a case study, GSAP arrives with the page's scripts, but the 404 page loads the same file too and has neither the opening nor this line. It is the header link's prefetch of the home page, not this change.
+
+**Design detector** (Impeccable, 5 pages at 1440x900 and 390x844):
+
+| Rule | Before the audit | After |
+|---|---|---|
+| low-contrast | home: 72 hits (Act II's scroll-lit words) | none |
+| kicker-above-heading | the 4 case-study heroes | none on the heroes; 3 on student-experience, its "Usage", "Architecture" and "Contributions" labels (not changed by the audit; probably counted now because text is no longer held invisible until scrolled to) |
+| monotonous-spacing | 2 phone scans (false positive) | 1 phone scan (alumni-connect, same rule) |
+| cream-palette | 10 of 10 | 10 of 10 (a deliberate palette; item 21, not yet approved) |
+| overused-font | 10 of 10 | 10 of 10 (item 22, not yet approved) |
+
+**Contrast.** `npm run check:contrast`: 22 of 22 pairs pass in both themes (the palette did not change).
+
+**Not measured for this build.** Firefox. A real phone. Frame times during the theme switch's ink circle and during the title morph. The 60 Hz runs.
+
 ## Build
 
 `npm run build` completes with no errors and no warnings (the full output was read, not filtered). `tsc --noEmit` and `eslint` are clean.

@@ -25,6 +25,8 @@ On a full load of the home page, a pen writes the name across the centre of the 
 
 What it is not: Syed's own handwriting, or a calligrapher's stroke order. The route was worked out from the letterforms. And where two strokes cross, the first one to pass uncovers a sliver of the second's ink before the pen gets to it (under 3% of the ink, measured; it reads as the strokes touching).
 
+**The last line.** The page ends in the same hand. Its last line, "Still figuring it out.", is set in the signature's script, and when it is all in view the same pen writes it, once, in a second and a half; each case study ends on it too. Its route was set down the same way, thirteen strokes: each word in one, then its dots and bars. The words stay in the page under the writing, so they are read aloud and shown without script, and the line is simply there with reduced motion.
+
 It is a layer over a page that is already there, not a loading screen: the first screen is painted underneath from the first frame, so nothing waits on it. It does not play on case studies, on links into the middle of the page, when coming back to the home page from a case study, or with reduced motion.
 
 ### The first screen
@@ -53,6 +55,8 @@ Its tip stays at one height in the window, so the line appears to be drawn by re
 
 Light is paper: warm ivory, charcoal ink, cobalt, a faint grain, the line in ink. Dark is not the light theme inverted. It is an instrument at night, where the line itself is electric blue and the brightest thing on the page.
 
+Switching spreads the new theme out from the switch, like ink taking to paper (420 ms); with reduced motion it changes at once.
+
 | | Background | Ink | Secondary | Accent | The line |
 |---|---|---|---|---|---|
 | Light | `#F4F0E7` | `#1C1B19` | `#5F5B53` | `#2242C7` | `#1C1B19` |
@@ -74,7 +78,7 @@ Text does not fade or rise into place; it is simply there. Only drawings arrive,
 
 Opening a case study from the work list, its title moves from the row into the top of the page rather than being replaced, and "Back to all work" moves it back. (The browser's own Back and Forward buttons do not animate: the router keeps those instant so the reader's place is restored exactly.)
 
-There are exactly three 3D moments (the knot, the point cloud, the system model), each showing something a flat drawing shows less well. Each has a 2D version that paints first, and is all a phone ever loads.
+There are exactly three 3D moments (the knot, the point cloud, the system model), each showing something a flat drawing shows less well. Each has a 2D version that paints first, and is all a phone ever loads. With a mouse or trackpad, the knot turns a little towards the pointer and tilts a few degrees towards its height, less as it straightens; the easing follows elapsed time, not frames, so it moves the same at 60 and 120 Hz.
 
 ### Beneath the Surface
 
