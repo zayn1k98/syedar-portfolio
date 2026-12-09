@@ -42,9 +42,7 @@ export function ActOne() {
         <div className={`wrap ${styles.copy}`}>
           <h1 className={styles.title}>
             {/* The name is written once, in the header's signature; here it is for screen readers and search only. */}
-            <span className="meta">
-              <span className="sr-only">{site.name}, </span>Portfolio<span className="sr-only">. </span>
-            </span>
+            <span className="sr-only">{site.name}, Portfolio. </span>
             {/* Read as one sentence (`site.tagline`); the three set lines are decoration over it. */}
             <span className="sr-only">{site.tagline}</span>
             <span className={styles.display} aria-hidden>

@@ -5,13 +5,27 @@
   gap: var(--s3);
 }
 
+/* The case's number, as in the work list, and the way back to that list beside it. */
+.place {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s3);
+  font-size: var(--t-small);
+}
+
+.num {
+  font-family: var(--font-display);
+  font-size: var(--t-h2);
+  line-height: 0.8;
+  color: var(--muted);
+}
+
 .title {
   font-family: var(--font-body);
   font-size: var(--t-lede);
   font-weight: 500;
   letter-spacing: -0.01em;
   line-height: 1.3;
-  margin-top: var(--s4);
 }
 
 .hook {
@@ -115,5 +129,33 @@
 @media (min-width: 640px) {
   .related {
     padding-bottom: var(--s12);
+  }
+
+  /* The number hangs in the first column, level with the title; everything else reads from the second. */
+  .hero {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    column-gap: var(--gap);
+  }
+
+  .hero > * {
+    grid-column: 3 / -1;
+  }
+
+  .hero > .place {
+    grid-column: 1 / span 2;
+    grid-row: 1 / span 2;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--s2);
+  }
+}
+
+@media (min-width: 1024px) {
+  .hero > * {
+    grid-column: 2 / -1;
+  }
+
+  .hero > .place {
+    grid-column: 1;
   }
 }

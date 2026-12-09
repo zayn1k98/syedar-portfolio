@@ -196,7 +196,6 @@ for (const route of ROUTES) {
       const r = cut(box, clip);
       out[name] = opacity > 0.02 && r.right - r.left > 0.5 && r.bottom - r.top > 0.5 ? r : null;
     };
-    add("label", document.querySelector("#story h1 > .meta"));
     document.querySelectorAll("#story h1 > [aria-hidden] > span > span").forEach((el, i) => add(`line ${i + 1}`, el, el.parentElement.getBoundingClientRect()));
     add("foot", document.querySelector("#story h1 + div"));
     add("cue", document.querySelector('#story a[href="#about"]'));

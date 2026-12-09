@@ -9,11 +9,15 @@ import styles from "./Parts.module.css";
 export function CaseHero({ study }: { study: CaseStudy }) {
   return (
     <header className={`wrap ${styles.hero}`}>
-      <p className="meta">
-        <Link href="/#work" className="link">
+      <p className={styles.place}>
+        <span className={styles.num}>
+          <span className="sr-only">Case </span>
+          {caseIndex(study.slug)}
+          <span className="sr-only"> of {caseStudies.length}</span>
+        </span>
+        <Link href="/#work" className="link hit">
           Work
-        </Link>{" "}
-        <span aria-hidden>/</span> {caseIndex(study.slug)} of {String(caseStudies.length).padStart(2, "0")}
+        </Link>
       </p>
       <h1 className={styles.title}>{study.title}</h1>
       <p className={styles.hook}>{study.hook}</p>

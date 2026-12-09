@@ -122,10 +122,6 @@
   animation-delay: calc(var(--intro-title) + var(--i, 0) * 110ms);
 }
 
-:global(html.intro-reveal) .title > :global(.meta) {
-  animation: settle var(--dur-l) var(--ease-out) var(--intro-title) both;
-}
-
 /* The word the site is about: italic, and in the accent. */
 .key {
   font-style: italic;
