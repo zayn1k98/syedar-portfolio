@@ -87,7 +87,16 @@
   aspect-ratio: 4 / 5;
   object-fit: cover;
   object-position: 50% 14%;
-  border-radius: var(--radius);
+  border-radius: var(--radius-l);
+}
+
+/* Continuous corners where the browser has them. A squircle keeps closer to its corner than a circle of the
+   same radius, so it takes a larger one to look as round. */
+@supports (corner-shape: squircle) {
+  .photo {
+    corner-shape: squircle;
+    border-radius: calc(var(--radius-l) * 1.75);
+  }
 }
 
 .brief {

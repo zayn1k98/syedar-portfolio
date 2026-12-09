@@ -52,7 +52,7 @@ The three Act IV essays are not in the first person, and are marked "Draft". Sin
 |---|---|---|
 | Portrait | **Supplied by Syed in iteration 3** and in place (Act II). The file was converted from PNG to JPEG and is cropped to 4:5 by the layout; nothing else was done to it. | `src/assets/portrait.jpg`. Its alt text is "Portrait of Syed Abdur Rahman". |
 | Product screenshots or recordings | None used. Each case study has a labelled illustration instead. | Add to the layouts in `src/components/case/` if cleared for publication. |
-| Logo and favicon | The logo is the name set in Pinyon Script, an open-licensed typeface in the style of Edwardian Script (`src/app/layout.tsx`, `src/components/Nav.module.css`). It is type, not Syed's handwriting, and should not be used as a legal signature. The favicon is still the drawn "S" from iteration 1 (`src/app/icon.svg`): a script letter does not survive at 16 px. | If Syed owns a licence for Edwardian Script ITC, or has a mark of their own, swap the font in `layout.tsx` or replace the icon. |
+| Logo and favicon | The logo is the name set in Pinyon Script, an open-licensed typeface in the style of Edwardian Script (`src/app/layout.tsx`, `src/components/Nav.module.css`). It is type, not Syed's handwriting, and should not be used as a legal signature. The favicon is the signature's own capital S, thickened to stay legible at 16 px (`src/app/icon.svg`). | If Syed owns a licence for Edwardian Script ITC, or has a mark of their own, swap the font in `layout.tsx` or replace the icon. |
 
 ## 4. Details to confirm in each case study
 

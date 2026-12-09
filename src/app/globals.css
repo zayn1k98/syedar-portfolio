@@ -34,6 +34,7 @@
   --cols: 4;
   --header: 64px;
   --radius: 2px;
+  --radius-l: 32px; /* the portrait */
 }
 
 @media (min-width: 640px) {
