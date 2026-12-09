@@ -1,7 +1,13 @@
 /* Acts II to V. One hero idea per screen, and room around it. */
 
+/* One rule between acts: all of the space is above an act's label, none below the act before it. */
 .act {
-  padding-block: var(--s12) var(--s16);
+  padding-block: var(--s16) 0;
+}
+
+/* Act II's label is up in the bridge, where the line crosses the page; its text follows the label at once. */
+.bridge + .act {
+  padding-top: 0;
 }
 
 .label {
@@ -477,7 +483,7 @@
 
 @media (min-width: 640px) {
   .act {
-    padding-block: var(--s16) var(--s24);
+    padding-block: var(--s24) 0;
   }
 
   .bridge {
