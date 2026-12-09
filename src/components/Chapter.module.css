@@ -15,6 +15,202 @@
   display: none;
 }
 
+/* The pen's nib, riding the end of the line being drawn: the accent dot the opening's pen has. */
+.nib {
+  position: absolute;
+  top: -2.5px;
+  left: -2.5px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--accent);
+  pointer-events: none;
+  display: none;
+}
+
+/* Drawn by the page's scroll, between the offsets Chapter.tsx sets (--from, --to): no script per frame. */
+@supports (animation-timeline: scroll()) {
+  @media (prefers-reduced-motion: no-preference) {
+    :global(:root.js:not(.no-motion)) .chapter[data-drawn] > .line {
+      animation: draw linear both;
+      animation-timeline: scroll(root);
+      animation-range: var(--from) var(--to);
+    }
+
+    :global(:root.js:not(.no-motion)) .chapter[data-drawn] > .nib {
+      display: block;
+      animation:
+        ride linear both,
+        lift linear both;
+      animation-timeline: scroll(root), scroll(root);
+      animation-range: var(--from) var(--to);
+    }
+
+    /* At the end of the page the nib stays where the line comes to rest. */
+    :global(:root.js:not(.no-motion)) .chapter[data-drawn="last"] > .nib {
+      animation-name: ride, set;
+    }
+  }
+}
+
+@keyframes draw {
+  from {
+    clip-path: inset(0 0 100% 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+/* Only while this chapter is being drawn, so one nib is on the page at a time. */
+@keyframes lift {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  0.5%,
+  99.5% {
+    opacity: 1;
+  }
+}
+
+@keyframes set {
+  0% {
+    opacity: 0;
+  }
+  0.5%,
+  100% {
+    opacity: 1;
+  }
+}
+
+/* Every 2.5% of the way down; Chapter.tsx gives each stop's point (--x0..--x40, --y0..--y40). */
+@keyframes ride {
+  0% {
+    translate: var(--x0) var(--y0);
+  }
+  2.5% {
+    translate: var(--x1) var(--y1);
+  }
+  5% {
+    translate: var(--x2) var(--y2);
+  }
+  7.5% {
+    translate: var(--x3) var(--y3);
+  }
+  10% {
+    translate: var(--x4) var(--y4);
+  }
+  12.5% {
+    translate: var(--x5) var(--y5);
+  }
+  15% {
+    translate: var(--x6) var(--y6);
+  }
+  17.5% {
+    translate: var(--x7) var(--y7);
+  }
+  20% {
+    translate: var(--x8) var(--y8);
+  }
+  22.5% {
+    translate: var(--x9) var(--y9);
+  }
+  25% {
+    translate: var(--x10) var(--y10);
+  }
+  27.5% {
+    translate: var(--x11) var(--y11);
+  }
+  30% {
+    translate: var(--x12) var(--y12);
+  }
+  32.5% {
+    translate: var(--x13) var(--y13);
+  }
+  35% {
+    translate: var(--x14) var(--y14);
+  }
+  37.5% {
+    translate: var(--x15) var(--y15);
+  }
+  40% {
+    translate: var(--x16) var(--y16);
+  }
+  42.5% {
+    translate: var(--x17) var(--y17);
+  }
+  45% {
+    translate: var(--x18) var(--y18);
+  }
+  47.5% {
+    translate: var(--x19) var(--y19);
+  }
+  50% {
+    translate: var(--x20) var(--y20);
+  }
+  52.5% {
+    translate: var(--x21) var(--y21);
+  }
+  55% {
+    translate: var(--x22) var(--y22);
+  }
+  57.5% {
+    translate: var(--x23) var(--y23);
+  }
+  60% {
+    translate: var(--x24) var(--y24);
+  }
+  62.5% {
+    translate: var(--x25) var(--y25);
+  }
+  65% {
+    translate: var(--x26) var(--y26);
+  }
+  67.5% {
+    translate: var(--x27) var(--y27);
+  }
+  70% {
+    translate: var(--x28) var(--y28);
+  }
+  72.5% {
+    translate: var(--x29) var(--y29);
+  }
+  75% {
+    translate: var(--x30) var(--y30);
+  }
+  77.5% {
+    translate: var(--x31) var(--y31);
+  }
+  80% {
+    translate: var(--x32) var(--y32);
+  }
+  82.5% {
+    translate: var(--x33) var(--y33);
+  }
+  85% {
+    translate: var(--x34) var(--y34);
+  }
+  87.5% {
+    translate: var(--x35) var(--y35);
+  }
+  90% {
+    translate: var(--x36) var(--y36);
+  }
+  92.5% {
+    translate: var(--x37) var(--y37);
+  }
+  95% {
+    translate: var(--x38) var(--y38);
+  }
+  97.5% {
+    translate: var(--x39) var(--y39);
+  }
+  100% {
+    translate: var(--x40) var(--y40);
+  }
+}
+
 @media (max-width: 639px) {
   .desk {
     display: none;

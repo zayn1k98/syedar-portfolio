@@ -47,7 +47,7 @@ The line is the only decorative element, and it does a job in every act:
 | IV. Beneath the Surface | It becomes one request, finding its way down through the system. |
 | V. The Next Thing | It opens across the page and comes to rest. |
 
-Its tip stays at one height in the window, so the line appears to be drawn by reading. The same thread runs down the margin of every case study.
+Its tip stays at one height in the window, so the line appears to be drawn by reading. The same thread runs down the margin of every case study. A small nib, the accent dot the opening's pen has, rides the end being drawn, so the pen stays with the reader all the way down; at the end of the page it rests where the line does. The drawing is a scroll-driven animation in the browser itself, so no script runs on a scroll frame (browsers without it draw the line from script, without the nib).
 
 ## Two themes
 
