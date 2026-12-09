@@ -220,9 +220,10 @@ svg {
   text-underline-offset: 3px;
 }
 
-/* Word-by-word reveal. --p (0..1) is set from scroll; without it every word is fully visible. */
+/* Word-by-word reveal. --p (0..1) is set from scroll; without it every word is fully visible.
+   The floor keeps an unlit word at 3:1 or better (large text), so the passage is readable before it is lit. */
 [data-words] span {
-  opacity: clamp(0.16, calc((var(--p, 1) * (var(--n) + 8) - var(--i)) / 8), 1);
+  opacity: clamp(0.5, calc((var(--p, 1) * (var(--n) + 8) - var(--i)) / 8), 1);
 }
 
 /* In-view reveals (see Reveal.tsx). Hidden only when scripts are running: .js is set in <head>. */

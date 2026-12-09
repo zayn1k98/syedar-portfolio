@@ -8,12 +8,13 @@ import { useReduced } from "@/lib/hooks";
 /**
  * A paragraph that comes into focus word by word as it is scrolled through.
  * One scroll value per paragraph; CSS works out each word's opacity (see globals.css).
- * Words are never fully hidden, and with reduced motion they are simply all there.
+ * Words are never dimmer than half ink and are all lit by the time the paragraph's end is 75% down the
+ * screen. With reduced motion they are simply all there.
  */
 export function Words({ text, className }: { text: string; className?: string }) {
   const ref = useRef<HTMLParagraphElement>(null);
   const reduced = useReduced();
-  const { scrollYProgress } = useScroll({ target: ref, offset: ["start 0.9", "end 0.55"] });
+  const { scrollYProgress } = useScroll({ target: ref, offset: ["start 0.9", "end 0.75"] });
   const words = text.split(" ");
   const P = reduced ? "p" : m.p; // a plain element when still, so no stale --p is left behind
   return (
