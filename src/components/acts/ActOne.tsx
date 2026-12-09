@@ -3,7 +3,6 @@
 import { useRef } from "react";
 import dynamic from "next/dynamic";
 import { useScroll, useTransform } from "motion/react";
-import * as m from "motion/react-m";
 import { LINE_X } from "@/config";
 import { site } from "@/content/site";
 import { curved, linePath } from "@/lib/line";
@@ -19,8 +18,6 @@ export function ActOne() {
   const { scrollYProgress } = useScroll({ target: ref, offset: ["start start", "end end"] });
   // The line has settled a little before the act lets go, so there is a beat of stillness.
   const progress = useTransform(scrollYProgress, [0, 0.85], [0, 1], { clamp: true });
-  // The invitation to scroll has done its job once scrolling starts.
-  const cue = useTransform(scrollYProgress, [0, 0.1], [1, 0], { clamp: true });
 
   return (
     <section
@@ -72,10 +69,6 @@ export function ActOne() {
             </ul>
           </div>
         </div>
-        <m.a href="#about" className={`meta ${styles.cue}`} style={{ opacity: cue }}>
-          Begin
-          <span aria-hidden />
-        </m.a>
       </div>
     </section>
   );

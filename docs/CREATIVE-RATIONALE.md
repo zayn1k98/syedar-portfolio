@@ -31,7 +31,7 @@ It is a layer over a page that is already there, not a loading screen: the first
 
 Each fact is on the first screen once. The name is the signature in the header and nowhere else in view (it is still in the page heading for screen readers and search engines). The small label above the headline says only "Portfolio". The role, the stack and the city are one line of labels under the sentence, in the same column, so the eye goes headline, sentence, facts, and the line stays in the background. The sentence is set smaller and quieter than before so it does not compete with the headline.
 
-At the bottom centre, "Begin" and a slow-moving line say that the page continues. It is a link to the next act, it fades once scrolling starts, and with reduced motion the line is still. Phones do not show it: the bar at the bottom of a phone screen already names the current act and opens the list.
+There is no scroll cue. The line beside the headline already runs off the bottom of the screen, and that is what says the page goes on.
 
 The five marks on the right edge are the chapter index. Each has a short name (Story, Person, Work, Beneath, Next). The current chapter's name is always shown; pointing at the index, or tabbing into it, shows all five. The names sit above their marks and are set small enough to stay inside the page margin, so the current name never covers content. There is no "Journey": the career timeline was left out (see the end of this document).
 

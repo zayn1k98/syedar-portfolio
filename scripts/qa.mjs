@@ -147,7 +147,7 @@ for (const route of ROUTES) {
   await page.context().close();
 }
 
-// 5b. The opening: the name is shown once (the signature), the chapter marks are named, and a cue leads on.
+// 5b. The opening: the name is shown once (the signature), and the chapter marks are named.
 {
   const page = await open("/");
   const info = await page.evaluate(() => {
@@ -160,10 +160,9 @@ for (const route of ROUTES) {
       h1: document.querySelector("h1").textContent,
       marks: [...document.querySelectorAll('nav[aria-label="Chapters"] a')].map((a) => a.textContent.trim()).join(","),
       current: document.querySelector('nav[aria-label="Chapters"] a[aria-current]')?.textContent.trim(),
-      cue: document.querySelector('#story a[href="#about"]')?.textContent.trim(),
     };
   });
-  check("opening: name shown once, chapters named, scroll cue present", info.names === 1 && info.h1.includes("Syed Abdur Rahman") && info.marks === "Story,Person,Work,Beneath,Next" && info.current === "Story" && info.cue === "Begin", JSON.stringify(info));
+  check("opening: name shown once, chapters named", info.names === 1 && info.h1.includes("Syed Abdur Rahman") && info.marks === "Story,Person,Work,Beneath,Next" && info.current === "Story", JSON.stringify(info));
   await page.context().close();
 }
 
@@ -198,7 +197,6 @@ for (const route of ROUTES) {
     };
     document.querySelectorAll("#story h1 > [aria-hidden] > span > span").forEach((el, i) => add(`line ${i + 1}`, el, el.parentElement.getBoundingClientRect()));
     add("foot", document.querySelector("#story h1 + div"));
-    add("cue", document.querySelector('#story a[href="#about"]'));
     document.querySelectorAll("header nav li").forEach((el, i) => add(`link ${i + 1}`, el));
     add("theme", document.querySelector("header button"));
     add("chapters", document.querySelector('nav[aria-label="Chapters"]'));

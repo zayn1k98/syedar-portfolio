@@ -307,7 +307,7 @@ After iteration 3 (three-line headline) the first screen was measured at thirtee
 | Theme switch works and persists across a reload | Pass |
 | The theme button is named for the theme it leads to ("Switch to dark theme" in light, "Switch to light theme" in dark) | Pass |
 | The header fits from 640 to 768 px wide: the theme button stays inside the page margin (checked at 640, 667, 700 and 768) | Pass |
-| The opening shows the name once (the signature); the page heading still contains it for screen readers; the chapter marks are named Story, Person, Work, Beneath, Next with the current one marked; the scroll cue links to the next act | Pass |
+| The opening shows the name once (the signature); the page heading still contains it for screen readers; the chapter marks are named Story, Person, Work, Beneath, Next with the current one marked | Pass |
 | Smooth scrolling is active on desktop | Pass |
 | A header link scrolls to its chapter and marks it current | Pass |
 | Contact is one action away from inside a case study | Pass |
