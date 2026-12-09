@@ -256,22 +256,46 @@ svg {
   opacity: clamp(0.5, calc((var(--p, 1) * (var(--n) + 8) - var(--i)) / 8), 1);
 }
 
-/* In-view reveals (see Reveal.tsx). Hidden only when scripts are running: .js is set in <head>. */
-.js [data-reveal] {
-  transition:
-    opacity var(--dur-l) var(--ease-out),
-    transform var(--dur-l) var(--ease-out);
-  transition-delay: calc(var(--d, 0) * var(--stagger));
+/* What arrives as the line's pen tip reaches it (see Reveal.tsx; Providers sets the marks). Text is simply
+   there. Nothing is held back without script or with motion reduced. */
+@media (prefers-reduced-motion: no-preference) {
+  :root.js:not(.no-motion) [data-reveal="draw"] {
+    transition: transform var(--dur-l) var(--ease-out);
+  }
+
+  :root.js:not(.no-motion) [data-reveal="draw"]:not([data-in]) {
+    transform: scaleX(0);
+  }
+
+  /* A drawing: each stroke drawn along its own length (pathLength 1), the rest coming in under it. */
+  :root.js:not(.no-motion) [data-ink] {
+    transition:
+      stroke-dashoffset var(--dur-l) var(--ease-out) var(--ink-at),
+      opacity var(--dur-l) var(--ease-out) var(--ink-at),
+      fill-opacity var(--dur-l) var(--ease-out) calc(var(--ink-at) + var(--dur-s));
+  }
+
+  /* Dash 1, gap 2: one dash covers the stroke, and moved back past its start it leaves not even a cap. */
+  :root.js:not(.no-motion) [data-ink^="stroke"] {
+    stroke-dasharray: 1 2;
+  }
+
+  :root.js:not(.no-motion) [data-reveal="ink"]:not([data-in]) [data-ink^="stroke"] {
+    stroke-dashoffset: 1.001;
+  }
+
+  :root.js:not(.no-motion) [data-reveal="ink"]:not([data-in]) [data-ink="stroke fill"] {
+    fill-opacity: 0;
+  }
+
+  :root.js:not(.no-motion) [data-reveal="ink"]:not([data-in]) [data-ink="fade"] {
+    opacity: 0;
+  }
 }
 
-.js [data-reveal]:not([data-in]) {
-  opacity: 0;
-  transform: translateY(12px);
-}
-
-.js [data-reveal="draw"]:not([data-in]) {
-  opacity: 1;
-  transform: scaleX(0);
+/* Loops in a drawing that is off screen wait for it. */
+[data-reveal][data-off] * {
+  animation-play-state: paused;
 }
 
 /* Proof marks: anything a reader should not yet take as final. */
@@ -351,18 +375,6 @@ svg {
     transition-delay: 0s !important;
     scroll-behavior: auto !important;
   }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .js [data-reveal]:not([data-in]) {
-    opacity: 1;
-    transform: none;
-  }
-}
-
-.no-motion [data-reveal]:not([data-in]) {
-  opacity: 1;
-  transform: none;
 }
 
 .no-motion::view-transition-old(*),

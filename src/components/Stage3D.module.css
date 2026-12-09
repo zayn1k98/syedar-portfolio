@@ -13,6 +13,11 @@
   visibility: hidden;
 }
 
+/* Behind the 3D scene its moving dots would only cost frames. */
+.flat[data-hidden] * {
+  animation-play-state: paused;
+}
+
 .scene {
   position: absolute;
   inset: 0;

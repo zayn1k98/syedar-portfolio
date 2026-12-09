@@ -2,7 +2,6 @@ import Link from "next/link";
 import { caseIndex, caseStudies } from "@/content/case-studies";
 import { SECTION_LABELS, type CaseStudy, type SectionKey } from "@/content/case-studies/types";
 import { Proof } from "@/components/Proof";
-import { Reveal } from "@/components/Reveal";
 import styles from "./Parts.module.css";
 
 /** Opening of every case study: where you are, the title, and the question the story starts from. */
@@ -55,16 +54,14 @@ export function Part({
   const id = `${k}-title`;
   return (
     <section aria-labelledby={id} className={`${styles.part} ${className}`}>
-      <Reveal>
-        <h2 id={id} className="head">
-          {SECTION_LABELS[k]}
-        </h2>
-      </Reveal>
+      <h2 id={id} className="head">
+        {SECTION_LABELS[k]}
+      </h2>
       <div className={styles.body}>
         {s.body.map((p, i) => (
-          <Reveal as="p" key={i} i={i + 1} className={large && i === 0 ? styles.large : undefined}>
+          <p key={i} className={large && i === 0 ? styles.large : undefined}>
             {p}
-          </Reveal>
+          </p>
         ))}
         {s.draft && (
           <Proof kind="draft">Written from the project facts, not yet in Syed&rsquo;s own words.</Proof>

@@ -22,10 +22,10 @@ export function InspectionLayout({ study }: { study: CaseStudy }) {
         </div>
         <div className={`grid ${styles.row}`}>
           <Part study={study} k="architecture" className={styles.main}>
-            <figure>
+            <Reveal as="figure">
               <EssayDiagram id="mvvm" />
               <Illustration>The MVVM shape described above. Class and service names are to be confirmed.</Illustration>
-            </figure>
+            </Reveal>
           </Part>
         </div>
         <Part study={study} k="implementation" className={styles.wide}>

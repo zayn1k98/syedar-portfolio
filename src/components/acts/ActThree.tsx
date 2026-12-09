@@ -16,9 +16,7 @@ export function ActThree() {
           <h2 id="work-title" className={`h2 ${styles.heading}`}>
             {work.heading}
           </h2>
-          <Reveal as="p" className={`lede ${styles.lede}`}>
-            {work.intro}
-          </Reveal>
+          <p className={`lede ${styles.lede}`}>{work.intro}</p>
         </div>
 
         {/* The line branches: one path out of the gutter for each case study. */}

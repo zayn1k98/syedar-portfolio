@@ -70,6 +70,8 @@ Each answers the same eight questions, and is laid out around what makes it diff
 
 Motion is used where it explains something. All of it runs on one set of tokens: 180 ms for small responses, 420 ms for transitions, 900 ms for reveals; an ease-out curve (`0.22, 1, 0.36, 1`) for things arriving and an ease-in-out (`0.65, 0, 0.35, 1`) for things changing state; 70 ms between staggered items. Nothing is hidden behind motion: with it reduced, or JavaScript off, the whole page is there from the start.
 
+Text does not fade or rise into place; it is simply there. Only drawings arrive, and they arrive the way the line does: when the line's pen tip (68% down the screen, the same point that draws the line and its branches) reaches a drawing, each of its strokes is drawn along its own length, one after another, and its labels and dashed lines come in under them. The dots that travel the drawings pause while a drawing is off screen.
+
 There are exactly three 3D moments (the knot, the point cloud, the system model), each showing something a flat drawing shows less well. Each has a 2D version that paints first, and is all a phone ever loads.
 
 ### Beneath the Surface

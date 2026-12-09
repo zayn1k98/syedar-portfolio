@@ -6,7 +6,6 @@ import { person } from "@/content/acts";
 import { site } from "@/content/site";
 import { Chapter } from "@/components/Chapter";
 import { Proof } from "@/components/Proof";
-import { Reveal } from "@/components/Reveal";
 import { Words } from "@/components/Words";
 import { ActLabel } from "./ActLabel";
 import styles from "./acts.module.css";
@@ -44,7 +43,7 @@ export function ActTwo() {
             )}
           </div>
 
-          <Reveal as="figure" className={styles.portrait}>
+          <figure className={styles.portrait}>
             {/* Below the first screen, so it loads lazily; the blurred preview holds its place. */}
             <Image
               src={portrait}
@@ -53,13 +52,11 @@ export function ActTwo() {
               sizes="(min-width: 640px) 25vw, 75vw"
               className={styles.photo}
             />
-          </Reveal>
+          </figure>
 
           <div className={styles.brief}>
-            <Reveal>
-              <h3 className="head">In brief</h3>
-            </Reveal>
-            <Reveal as="p" i={1} className={styles.briefText}>
+            <h3 className="head">In brief</h3>
+            <p className={styles.briefText}>
               {person.brief.lead.map((part, i) => (i % 2 ? <b key={i}>{part}</b> : part))} {person.brief.workLead}{" "}
               {person.brief.work.map((w, i, all) => (
                 <span key={w.slug}>
@@ -69,17 +66,15 @@ export function ActTwo() {
                   {i < all.length - 2 ? ", " : i === all.length - 2 ? " and " : "."}
                 </span>
               ))}
-            </Reveal>
+            </p>
             {/* The stack is one click away, not in the way. Every item is read from src/content/site.ts. */}
-            <Reveal i={2}>
-              <details className={styles.toolkit}>
+            <details className={styles.toolkit}>
                 <summary className="small">{person.brief.toolkitLabel}</summary>
                 <p>
                   Mostly {list.format(site.stack.primary)}. Also {list.format(site.stack.also)}. Ways of working:{" "}
                   {site.stack.practice.join("; ")}. Currently learning {list.format(site.stack.learning)}.
                 </p>
-              </details>
-            </Reveal>
+            </details>
           </div>
         </div>
       </Chapter>

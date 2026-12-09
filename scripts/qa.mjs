@@ -49,18 +49,23 @@ const scrollThrough = (page) =>
     }
   });
 
-// 1. Every route, every width, both themes: loads, one h1, no horizontal overflow, no console errors.
+// 1. Every route, every width, both themes: loads, one h1, no horizontal overflow, no console errors, and every
+// drawing drawn by the time the page has been scrolled to its end.
 for (const route of ROUTES) {
   for (const width of WIDTHS) {
     for (const theme of ["light", "dark"]) {
       const page = await open(route, { width, theme });
       await scrollThrough(page);
+      await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+      await page.waitForTimeout(150);
       const info = await page.evaluate(() => ({
         overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
         h1: document.querySelectorAll("h1").length,
         theme: document.documentElement.dataset.theme,
+        // Drawings arrive at the line's pen tip; every one must have been reached by the end of the page.
+        undrawn: document.querySelectorAll("[data-reveal]:not([data-in])").length,
       }));
-      const ok = page.status === 200 && info.overflow <= 0 && info.h1 === 1 && info.theme === theme && !page.problems.length;
+      const ok = page.status === 200 && info.overflow <= 0 && info.h1 === 1 && info.theme === theme && info.undrawn === 0 && !page.problems.length;
       check(`${route} @${width} ${theme}`, ok, ok ? "" : JSON.stringify({ status: page.status, ...info, problems: page.problems }));
       await page.context().close();
     }

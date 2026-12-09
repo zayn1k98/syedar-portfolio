@@ -7,33 +7,69 @@ import { features } from "@/config";
 import { motionTokens } from "@/design/tokens";
 import { useReduced } from "@/lib/hooks";
 
+// A drawing's marks: each stroke that can be drawn along its own length (solid, scaling with the drawing,
+// not already measured) is drawn so, in document order, all within INK_MS; labels, dashed lines and moving
+// dots fade in under them. The same order and timing for every drawing, so they read as one hand.
+const INK_MS = 1800;
+function ink(figure: Element) {
+  const shapes = figure.querySelectorAll<SVGElement>("svg :is(path, line, polyline, polygon, rect, circle, ellipse, text)");
+  shapes.forEach((el, k) => {
+    if (el.hasAttribute("data-ink")) return; // marked already (an effect run twice)
+    const s = getComputedStyle(el);
+    const stroke =
+      el.tagName !== "text" &&
+      s.stroke !== "none" &&
+      s.strokeDasharray === "none" &&
+      s.offsetPath === "none" &&
+      s.vectorEffect !== "non-scaling-stroke" &&
+      !el.hasAttribute("pathLength");
+    if (stroke) el.setAttribute("pathLength", "1");
+    el.setAttribute("data-ink", stroke ? (s.fill === "none" ? "stroke" : "stroke fill") : "fade");
+    el.style.setProperty("--ink-at", `${Math.round(k * Math.min(50, 700 / shapes.length))}ms`);
+  });
+}
+function unink(el: Element) {
+  if (el.getAttribute("data-ink")?.startsWith("stroke")) el.removeAttribute("pathLength");
+  el.removeAttribute("data-ink");
+  (el as SVGElement).style.removeProperty("--ink-at");
+}
+
 export function Providers({ children }: { children: React.ReactNode }) {
   const reduced = useReduced();
   const pathname = usePathname();
   const lenis = useRef<{ destroy(): void; reset(): void; stop(): void; start(): void }>(undefined);
 
-  // Reveals: one observer for the page. Ordinary reveals start a little inside the viewport;
-  // drawn branches wait for the line's pen tip, 68% of the way down the screen.
+  // Reveals (see Reveal.tsx): branches and drawings arrive as the line's pen tip, 68% of the way down
+  // the screen, reaches them. CSS does the drawing; these only mark what to draw and when.
   useEffect(() => {
-    const watch = (selector: string, rootMargin: string) => {
-      const io = new IntersectionObserver(
-        (entries) => {
-          for (const e of entries) {
-            if (!e.isIntersecting) continue;
-            e.target.setAttribute("data-in", "");
-            io.unobserve(e.target);
-          }
-        },
-        { rootMargin },
-      );
-      document.querySelectorAll(selector).forEach((el) => io.observe(el));
-      return io;
-    };
-    const fade = watch('[data-reveal=""]:not([data-in])', "0px 0px -12% 0px");
-    const draw = watch('[data-reveal="draw"]:not([data-in])', "0px 0px -32% 0px");
+    const tip = innerHeight * 0.68;
+    const all = [...document.querySelectorAll<HTMLElement>("[data-reveal]:not([data-in])")];
+    for (const el of all) {
+      // Already past the tip when the page opens (a link into the middle): simply there.
+      if (el.getBoundingClientRect().top < tip) el.setAttribute("data-in", "");
+      else if (el.dataset.reveal === "ink") ink(el);
+    }
+    const arrive = new IntersectionObserver(
+      (entries) => {
+        for (const e of entries) {
+          if (!e.isIntersecting) continue;
+          e.target.setAttribute("data-in", "");
+          arrive.unobserve(e.target);
+          // Once drawn, the marks come off, so later changes to a drawing behave as they always did.
+          setTimeout(() => e.target.querySelectorAll("[data-ink]").forEach(unink), INK_MS);
+        }
+      },
+      { rootMargin: "0px 0px -32% 0px" },
+    );
+    all.forEach((el) => el.hasAttribute("data-in") || arrive.observe(el));
+    // A drawing's looping dots pause while it is off screen.
+    const shown = new IntersectionObserver((entries) => {
+      for (const e of entries) e.target.toggleAttribute("data-off", !e.isIntersecting);
+    });
+    document.querySelectorAll('[data-reveal="ink"]').forEach((el) => shown.observe(el));
     return () => {
-      fade.disconnect();
-      draw.disconnect();
+      arrive.disconnect();
+      shown.disconnect();
     };
   }, [pathname]);
 

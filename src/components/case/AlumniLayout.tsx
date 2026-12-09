@@ -2,6 +2,7 @@ import { GUTTER_X } from "@/config";
 import type { CaseStudy } from "@/content/case-studies/types";
 import { EssayDiagram } from "@/components/acts/EssayDiagram";
 import { Chapter } from "@/components/Chapter";
+import { Reveal } from "@/components/Reveal";
 import { ChatDemo } from "./ChatDemo";
 import { Illustration, Part } from "./Parts";
 import styles from "./AlumniLayout.module.css";
@@ -20,10 +21,10 @@ export function AlumniLayout({ study }: { study: CaseStudy }) {
           <Part study={study} k="constraints" />
           <Part study={study} k="decisions" large />
           <Part study={study} k="architecture">
-            <figure>
+            <Reveal as="figure">
               <EssayDiagram id="optimistic" />
               <Illustration>The shape of an optimistic update. The transport is to be confirmed.</Illustration>
-            </figure>
+            </Reveal>
           </Part>
           <Part study={study} k="implementation" className={styles.tryIt} />
           <Part study={study} k="outcome" large />

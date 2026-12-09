@@ -4,7 +4,6 @@ import { claims } from "@/content/claims";
 import { site } from "@/content/site";
 import { Chapter } from "@/components/Chapter";
 import { Proof } from "@/components/Proof";
-import { Reveal } from "@/components/Reveal";
 import { ActLabel } from "./ActLabel";
 import styles from "./acts.module.css";
 
@@ -29,18 +28,16 @@ export function ActClose() {
             </h2>
             <div className={styles.closeText}>
               {closing.paragraphs.map((p, i) => (
-                <Reveal as="p" key={i} i={i} className={i === 0 ? "lede" : undefined}>
+                <p key={i} className={i === 0 ? "lede" : undefined}>
                   {p}
-                </Reveal>
+                </p>
               ))}
             </div>
             <div className={styles.contact}>
-              <Reveal>
-                <h3 className="head">{closing.contactLabel}</h3>
-              </Reveal>
+              <h3 className="head">{closing.contactLabel}</h3>
               <dl>
-              {rows.map(([label, text, href], i) => (
-                <Reveal key={label} i={i} className={styles.contactRow}>
+              {rows.map(([label, text, href]) => (
+                <div key={label} className={styles.contactRow}>
                   <dt className="small">{label}</dt>
                   <dd>
                     {href ? (
@@ -52,14 +49,14 @@ export function ActClose() {
                       <Proof kind="placeholder">To be added by Syed.</Proof>
                     )}
                   </dd>
-                </Reveal>
+                </div>
               ))}
-              <Reveal i={rows.length} className={styles.contactRow}>
+              <div className={styles.contactRow}>
                 <dt className="small">Where</dt>
                 <dd>
                   Based in {site.location}. {closing.reach}
                 </dd>
-              </Reveal>
+              </div>
               </dl>
             </div>
           </div>

@@ -19,9 +19,7 @@ export function ActFour() {
           <h2 id="depth-title" className={`h2 ${styles.heading}`}>
             {depth.heading}
           </h2>
-          <Reveal as="p" className={`lede ${styles.lede}`}>
-            {depth.intro}
-          </Reveal>
+          <p className={`lede ${styles.lede}`}>{depth.intro}</p>
         </div>
 
         <Reveal>
@@ -36,13 +34,9 @@ export function ActFour() {
                 <Reveal>
                   <EssayDiagram id={e.id} />
                 </Reveal>
-                <Reveal i={1}>
-                  <h3 className="h3">{e.title}</h3>
-                </Reveal>
+                <h3 className="h3">{e.title}</h3>
                 {e.body.map((p, j) => (
-                  <Reveal as="p" key={j} i={j + 2}>
-                    {p}
-                  </Reveal>
+                  <p key={j}>{p}</p>
                 ))}
                 <p className={`small ${styles.essayFrom}`}>
                   From{" "}
