@@ -29,7 +29,7 @@ It is a layer over a page that is already there, not a loading screen: the first
 
 ### The first screen
 
-Each fact is on the first screen once. The name is the signature in the header and nowhere else in view (it is still in the page heading for screen readers and search engines). The small label above the headline says only "Portfolio". The role, the stack and the city are one line of labels under the sentence, in the same column, so the eye goes headline, sentence, facts, and the line stays in the background. The sentence is set smaller and quieter than before so it does not compete with the headline.
+Each fact is on the first screen once. The name is the signature in the header and nowhere else in view (it is still in the page heading for screen readers and search engines). Nothing sits above the headline. The role, the stack and the city are one quiet line under the sentence, in the body face and the same column, so the eye goes headline, sentence, facts, and the line stays in the background. The sentence is set smaller and quieter than before so it does not compete with the headline.
 
 There is no scroll cue. The line beside the headline already runs off the bottom of the screen, and that is what says the page goes on.
 

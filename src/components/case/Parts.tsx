@@ -56,7 +56,7 @@ export function Part({
   return (
     <section aria-labelledby={id} className={`${styles.part} ${className}`}>
       <Reveal>
-        <h2 id={id} className={`meta ${styles.label}`}>
+        <h2 id={id} className="head">
           {SECTION_LABELS[k]}
         </h2>
       </Reveal>
@@ -89,7 +89,7 @@ export function Related({ slug }: { slug: string }) {
   const others = caseStudies.filter((c) => c.slug !== slug);
   return (
     <nav aria-labelledby="related-title" className={`wrap ${styles.related}`}>
-      <h2 id="related-title" className="meta">
+      <h2 id="related-title" className="head">
         Related work
       </h2>
       <ul>

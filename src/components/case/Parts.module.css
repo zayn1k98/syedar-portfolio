@@ -54,10 +54,6 @@
   align-content: start;
 }
 
-.label {
-  color: var(--ink);
-}
-
 .body {
   display: grid;
   gap: 1.1em;

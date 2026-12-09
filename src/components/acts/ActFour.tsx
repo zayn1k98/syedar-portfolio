@@ -44,7 +44,7 @@ export function ActFour() {
                     {p}
                   </Reveal>
                 ))}
-                <p className={`meta ${styles.essayFrom}`}>
+                <p className={`small ${styles.essayFrom}`}>
                   From{" "}
                   <Link href={`/work/${from.slug}`} className="textlink">
                     {from.title}

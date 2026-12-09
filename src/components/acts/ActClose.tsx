@@ -36,12 +36,12 @@ export function ActClose() {
             </div>
             <div className={styles.contact}>
               <Reveal>
-                <h3 className="meta">{closing.contactLabel}</h3>
+                <h3 className="head">{closing.contactLabel}</h3>
               </Reveal>
               <dl>
               {rows.map(([label, text, href], i) => (
                 <Reveal key={label} i={i} className={styles.contactRow}>
-                  <dt className="meta">{label}</dt>
+                  <dt className="small">{label}</dt>
                   <dd>
                     {href ? (
                       <a className="textlink" href={href}>
@@ -55,7 +55,7 @@ export function ActClose() {
                 </Reveal>
               ))}
               <Reveal i={rows.length} className={styles.contactRow}>
-                <dt className="meta">Where</dt>
+                <dt className="small">Where</dt>
                 <dd>
                   Based in {site.location}. {closing.reach}
                 </dd>
@@ -77,7 +77,7 @@ export function ActClose() {
       >
         <footer className={`wrap ${styles.footer}`}>
           <p className={styles.lastLine}>{closing.lastLine}</p>
-          <div className={`meta ${styles.footerRow}`}>
+          <div className={`small ${styles.footerRow}`}>
             <span>
               {site.name}, {claims.year.value}
             </span>

@@ -57,7 +57,7 @@ export function ActTwo() {
 
           <div className={styles.brief}>
             <Reveal>
-              <h3 className="meta">In brief</h3>
+              <h3 className="head">In brief</h3>
             </Reveal>
             <Reveal as="p" i={1} className={styles.briefText}>
               {person.brief.lead.map((part, i) => (i % 2 ? <b key={i}>{part}</b> : part))} {person.brief.workLead}{" "}
@@ -73,7 +73,7 @@ export function ActTwo() {
             {/* The stack is one click away, not in the way. Every item is read from src/content/site.ts. */}
             <Reveal i={2}>
               <details className={styles.toolkit}>
-                <summary className="meta">{person.brief.toolkitLabel}</summary>
+                <summary className="small">{person.brief.toolkitLabel}</summary>
                 <p>
                   Mostly {list.format(site.stack.primary)}. Also {list.format(site.stack.also)}. Ways of working:{" "}
                   {site.stack.practice.join("; ")}. Currently learning {list.format(site.stack.learning)}.

@@ -171,6 +171,25 @@ svg {
   color: var(--muted);
 }
 
+/* Mono is for data only: numbers, metrics, diagram labels, proof marks. */
+
+/* A section's own heading, in the display face's italic, as written (sentence case). */
+.head {
+  font-family: var(--font-display);
+  font-style: italic;
+  font-size: calc(var(--t-lede) * 1.25);
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+}
+
+/* Supporting words beside the reading text: the facts line, contact labels, the footer. */
+.small {
+  font-size: var(--t-small);
+  line-height: 1.5;
+  color: var(--muted);
+}
+
 .h2 {
   font-size: var(--t-h2);
 }

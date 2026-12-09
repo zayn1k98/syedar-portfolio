@@ -44,7 +44,7 @@ export function EmbeddingSpace() {
   return (
     <figure className={styles.space}>
       <div className={styles.side}>
-        <p className="meta" id="probe-label">
+        <p className="small" id="probe-label">
           Choose a face
         </p>
         <ul aria-labelledby="probe-label" className={styles.choices}>
@@ -66,7 +66,7 @@ export function EmbeddingSpace() {
             ? "The nearest stored representation is inside the threshold. Verified on the phone, with no network."
             : "Nothing stored is close enough. The phone cannot decide, so this is where the app would ask the API."}
         </p>
-        <p className={`meta ${styles.hint}`}>Drag the points to turn the space.</p>
+        <p className={`small ${styles.hint}`}>Drag the points to turn the space.</p>
       </div>
 
       <Stage3D interactive className={styles.stage} scene={(p) => <Cloud3D {...p} selected={selected} />}>

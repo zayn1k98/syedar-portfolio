@@ -60,7 +60,7 @@ export function ActOne() {
             <p className={styles.position}>
               I build mobile and web products. This is a record of how I work things out.
             </p>
-            <ul className={`meta ${styles.facts}`}>
+            <ul className={`small ${styles.facts}`}>
               <li>
                 {site.role}, {site.level}
               </li>
