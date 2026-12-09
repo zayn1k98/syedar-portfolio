@@ -98,11 +98,6 @@
   gap: var(--s3);
 }
 
-.frame {
-  background: var(--surface);
-  border-radius: var(--radius);
-}
-
 .drawing {
   width: 100%;
   height: auto;

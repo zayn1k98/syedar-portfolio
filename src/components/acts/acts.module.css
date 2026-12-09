@@ -295,13 +295,11 @@
   margin-top: var(--s2);
 }
 
+/* On the paper itself, in the line's ink: the drawings and the line read as one hand. */
 .diagram {
   width: 100%;
   max-width: 28rem;
   height: auto;
-  padding: var(--s2);
-  background: var(--surface);
-  border-radius: var(--radius);
 }
 
 .dInk,
@@ -351,7 +349,7 @@
 
 .dPart,
 .dBox {
-  fill: var(--surface);
+  fill: var(--bg);
   stroke: var(--ink);
   stroke-width: 1.25;
 }
@@ -387,7 +385,7 @@
 /* A dot that rides the request, there and back. Hidden when motion is off: the drawing is complete without it. */
 .dSignal {
   fill: var(--thread);
-  stroke: var(--surface);
+  stroke: var(--bg);
   stroke-width: 1.5;
   offset-rotate: 0deg;
   animation: ride 3.2s var(--ease-in-out) infinite alternate;

@@ -165,7 +165,6 @@ export function Pipeline() {
         <AnimatePresence mode="wait" initial={false}>
           <m.div
             key={s.id}
-            className={styles.frame}
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
