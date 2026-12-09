@@ -28,7 +28,9 @@ export function ActThree() {
                 <Reveal draw as="span" className={styles.branch} />
                 <Link href={`/work/${c.slug}`} prefetch className={styles.row}>
                   <span className={`meta ${styles.rowNum}`}>{caseIndex(c.slug)}</span>
-                  <span className={styles.rowTitle}>{c.title}</span>
+                  <span className={styles.rowTitle}>
+                    <span>{c.title}</span>
+                  </span>
                   <span className={styles.rowHook}>{c.hook}</span>
                   <span className={`meta ${styles.rowFact}`}>
                     {fact.text}

@@ -206,9 +206,11 @@
   background: var(--thread);
   transform: scaleX(0);
   transform-origin: left;
-  transition: transform var(--dur-l) var(--ease-out);
+  transition: transform var(--dur-s) var(--ease-out);
 }
 
+/* A row answers the pointer (or the keyboard): the line branches into it, a line is drawn under its title,
+   and the arrow moves on. All at the short duration, so it keeps up with a hand moving down the list. */
 .index li:hover .branch::after,
 .index li:focus-within .branch::after {
   transform: scaleX(1);
@@ -237,7 +239,13 @@
   font-size: var(--t-h2);
   line-height: 1;
   letter-spacing: -0.015em;
-  transition: transform var(--dur-m) var(--ease-out);
+}
+
+.rowTitle > span {
+  background: linear-gradient(var(--thread), var(--thread)) 0 100% / 0 1.5px no-repeat;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  transition: background-size var(--dur-s) var(--ease-out);
 }
 
 .rowHook {
@@ -261,15 +269,17 @@
   font-size: var(--t-h3);
   color: var(--muted);
   transition:
-    transform var(--dur-m) var(--ease-out),
+    transform var(--dur-s) var(--ease-out),
     color var(--dur-s) var(--ease-out);
 }
 
-.row:hover .rowTitle {
-  transform: translateX(4px);
+.row:hover .rowTitle > span,
+.row:focus-visible .rowTitle > span {
+  background-size: 100% 1.5px;
 }
 
-.row:hover .rowArrow {
+.row:hover .rowArrow,
+.row:focus-visible .rowArrow {
   transform: translateX(4px);
   color: var(--accent);
 }
