@@ -15,36 +15,36 @@
    Do instead: keep contact fields null (rendered as placeholders, no `mailto:`) until Syed gives them.
 
 ## User Directives
-1. **[2026-12-08] Work on the opening: ask before changing when anything is unclear, show the whole flow, small local commits with a browser check, never push**
+1. **[2026-12-09] Design audit (branch `design-audit`): plan first, code only on numbered approval**
+   Do instead: the Impeccable audit and 22-item plan live in `.impeccable/audit/2026-12-09T09-56-18Z__project.md`; change only the items Syed approves by number. Items 1-18 are done and committed locally; D (19, 20) and E (21, 22) wait for his approval. Impeccable's hooks (`.claude/settings.local.json`) run its detector after every Edit/Write and on Stop. Its 72 low-contrast hits on `/` are the scroll-lit `[data-words]` spans; the cream/font flags are opt-in decisions, not bugs.
+2. **[2026-12-08] Work on the opening: ask before changing when anything is unclear, show the whole flow, small local commits with a browser check, never push**
    Do instead: stay on branch `intro-pen` (local, on top of `intro-thread`; neither is pushed or merged). Syed judges the whole flow, verified with Playwright, so a staged "this part is not built yet" hand-over does not land. He rejected a tool call that bundled a tracer run with `git checkout src/lib/signature.ts`: keep commands single-purpose and never discard working-tree changes (`git checkout`, `restore`, `stash`) without asking.
-2. **[2026-12-08] A fountain pen writes the name; the thread only begins at the last letter (Syed's third brief; asked, he chose "keep the crossing")**
+3. **[2026-12-08] A fountain pen writes the name; the thread only begins at the last letter (Syed's third brief; asked, he chose "keep the crossing")**
    Do instead: keep `Signature.tsx` (the typeface's own outlines under a mask of pen strokes) written by `handwriting()` in `src/lib/handwriting.ts` (one GSAP timeline, strokes drawn in order by `stroke-dasharray`/`-dashoffset`, a tip that rides the line and is gone at the end, lifts between strokes and words), then the rest, the thread's crossing into the Act I line, and the page arriving in order, as in `Intro.tsx`. Not a typewriter effect, a fade, or a left-to-right mask; no thread running inside the name. Writing time is `WRITE` (3.2 s).
-3. **[2026-12-08] The pen's route is set down by hand, not found by a walker (the automatic one was removed)**
-   Do instead: after any change to the name or the script font run `DEBUG=<scratch>/name BASE=http://localhost:3211 npm run trace:signature`; it throws until `ROUTES` in `scripts/trace-signature.mjs` has waypoints for the name (read them off `name-centre.png`; mark a pressure-free climb up a stem `"light"`). Then look at `name-strokes.png` and `name-order.png` and at clock-stepped frames: stroke order is judged by eye. The tracer's own gates: outlines equal the browser's text, 0 ink left uncovered, under 3.5% of ink showing early.
-4. **[2026-12-07] Iteration 3: no job-search framing anywhere**
-   Do instead: Act V and footer copy are Syed's words (`closing` in `acts.ts`), contact is labelled "Get in touch", the résumé link lives in the footer only; never show "open to roles", countries, remote or sponsorship (the `openTo` fact stays unrendered).
-5. **[2026-12-07] Headline is "The Art of Figuring Things Out." (Syed's original; iteration 3 asked for one "similar to the original")**
+4. **[2026-12-08] The pen's route is set down by hand, not found by a walker (the automatic one was removed)**
+   Do instead: after any change to the name, the footer's last line or the script font run `DEBUG=<scratch>/name BASE=http://localhost:3211 npm run trace:signature` (or `trace:closing`); it throws until `ROUTES` in `scripts/trace-signature.mjs` has waypoints for that text. Read them off `name-centre.json` ([x, y, half width]) split into branches between ends and forks by a scratch script, not off the picture (its labels overlap); thickness tells the heavy side of a loop. Mark a pressure-free climb up a line that is retraced `"light"` (never a true hairline: it then stays a hairline and leaves ink bare), and ink past a line's end (hairline tips, oval dots) `"free"`. Check the name's data still comes out byte-identical (`OUT=file:///<scratch>/sig.ts`). Then look at `name-strokes.png` and `name-order.png` and at clock-stepped frames: stroke order is judged by eye. The tracer's own gates: outlines equal the browser's text, 0 ink left uncovered, under 3.5% of ink showing early.
+5. **[2026-12-07] Iteration 3: no job-search framing anywhere; employment section skipped for now**
+   Do instead: Act V and footer copy are Syed's words (`closing` in `acts.ts`), contact is labelled "Get in touch", the résumé link lives in the footer only; never show "open to roles", countries, remote or sponsorship (the `openTo` fact stays unrendered). No employer or client names anywhere, no Act V timeline, no "Journey" nav item; case studies stay unattributed.
+6. **[2026-12-07] Headline is "The Art of Figuring Things Out." (Syed's original; iteration 3 asked for one "similar to the original")**
    Do instead: keep the wording; Act V ("The next thing to figure out.") and the footer ("Still figuring it out.") answer it. Emphasis goes on how it is set (three lines, the middle one italic in the accent, in `ActOne.tsx`), not on new copy. Keep `site.tagline` and the three lines in step.
-6. **[2026-12-07] Plain language first, jargon behind a disclosure**
+7. **[2026-12-07] Plain language first, jargon behind a disclosure**
    Do instead: keep "In brief" as what was built for whom (`person.brief`), with tools inside the "toolkit" `<details>`; do not put stack names in running prose on the home page.
-7. **[2026-12-07] Each fact once on the first screen (iteration 2)**
+8. **[2026-12-07] Each fact once on the first screen (iteration 2)**
    Do instead: the name appears only as the header signature (Pinyon Script, standing in for Edwardian); the hero h1 carries it as `sr-only`. Role, stack and city live in the facts line only.
-8. **[2026-12-07] Iteration 1 feedback (base template confirmed)**
+9. **[2026-12-07] Iteration 1 feedback (base template confirmed)**
    Do instead: keep prominent act labels, prose (not table) for "In brief", compact illustrations, and Act IV about general engineering, not Flutter.
-9. **[2026-12-07] Controls are named for what they do**
+10. **[2026-12-07] Controls are named for what they do**
    Do instead: theme button text is "Switch to light/dark theme" via two CSS-switched spans (never a fixed `aria-label`: the server does not know the theme); chapter marks show `acts[].short`, sized to stay inside the page margin.
-10. **[2026-12-07] Employment section skipped for now**
-   Do instead: no employer or client names anywhere, no Act V timeline, no "Journey" nav item; case studies stay unattributed.
 
 ## Execution & Validation
-1. **[2026-12-07] Validate against the production build, not dev**
-   Do instead: `npm run build`, `npx next start -p 3211`, then `BASE=http://localhost:3211 npm run qa` (87 checks; add `BROWSER=webkit` for Safari's engine; Playwright Firefox does not launch on this machine) and `npm run check:contrast`.
-2. **[2026-12-07] A text match in raw HTML also matches the RSC payload**
+1. **[2026-12-07] Validate against the production build, not dev, and run the whole QA after every item, not once at the end**
+   Do instead: `npm run build`, `npx next start -p 3211`, then `BASE=http://localhost:3211 npm run qa` (89 checks; add `BROWSER=webkit` for Safari's engine; Playwright Firefox does not launch on this machine) and `npm run check:contrast`. Six audit items ran with only their own probe and the opening had stopped ending; the full run caught it.
+2. **[2026-12-09] Scroll-driven CSS animations are in `document.getAnimations()` with a finite end**
+   Do instead: whenever code waits for or `finish()`es "everything arriving" (the opening's `arriving()`, QA's late check), keep only `a.timeline === document.timeline`; otherwise it waits until the reader reaches the bottom, and `finish()` unhooks the line from the scroll.
+3. **[2026-12-07] A text match in raw HTML also matches the RSC payload**
    Do instead: assert on the element (`/<h1[^>]*>…/`) and on a never-seen URL when testing server output or status codes.
-3. **[2026-12-07] `sed` one-liners silently miss multi-line objects (e.g. `features` in `src/config.ts`)**
+4. **[2026-12-07] `sed` one-liners silently miss multi-line objects (e.g. `features` in `src/config.ts`)**
    Do instead: grep the file after editing and confirm the built result changed before trusting a test.
-4. **[2026-12-07] Playwright `click` scrolls the target into view first**
-   Do instead: scroll the link into view yourself before recording scroll positions.
 5. **[2026-12-08] The opening holds `/` for several seconds, blocks every probe, and plays once per session; its end is `intro:end`, not a class**
    Do instead: set `window.__noIntro = true` in an init script for any scripted visit to `/` (qa `open()` does unless `intro: true`), and use a fresh browser context to see it again (a reload will not). Never wait on an in-page promise without a timeout. Classes: `intro` (writing), `intro-out` (until the name lands), `intro-reveal` (until `intro:end`), `intro-cascade` (for good), so test for the exact one. Tie what follows an animation to its `finished` promise, not to a timer beside it (a timer fires early, and does not wait for an animation that started late); a finished dashoffset can read `1e-16` in Chrome (compare with a tolerance). The cover's 7 s CSS fallback (`bail`) is switched off once script starts; script must first check it has not already fired (`visibility: hidden`) and end the opening if so, or it brings the cover back over a page the reader already has. Exercise slow arrivals with `page.route` delays on `**/_next/static/**/*.js` (4.5 s, 8 s, aborted) and on `**/*.woff2`.
 6. **[2026-12-07] Dev and production differ: React StrictMode double-runs effects, and CSS-module class names change shape**
@@ -96,4 +96,4 @@
 9. **[2026-12-08] Holding parts of the page back for a staged arrival: three traps**
    Do instead: put the delays on a class that is removed when the sequence ends (`intro-reveal`), because a delayed animation left in place replays whenever its element is displayed again (breakpoints, the mobile sheet's theme switch); override only `animation-delay` where a base animation exists, at equal or higher specificity (`html.js.intro-reveal …` against `html.js:not(.intro) …`); hold anything whose opacity Motion drives from scroll (the "Begin" cue) by transform instead.
 10. **[2026-12-07] Shell and script traps: `cd` into node_modules moves the session directory; zsh does not word-split `$r`; an unquoted `--include=*.ts` or `src/*.ts*` kills the whole command on no match; a scratchpad script cannot `import "playwright-core"`**
-   Do instead: use absolute paths, `${=r}` to split a "route theme" pair, plain `grep -rn pattern src` without globs, and `createRequire("<project root>/")("playwright-core")`. After every `npm run build`, stop and restart `next start` before measuring (the running server keeps the old build).
+   Do instead: use absolute paths, `${=r}` to split a "route theme" pair, plain `grep -rn pattern src` without globs, and `createRequire("<project root>/")("playwright-core")`. After every `npm run build`, stop and restart `next start` before measuring (the running server keeps the old build). In page scripts, Lenis puts `window.scrollTo` back: scroll with `page.mouse.wheel`, and Playwright's `click` scrolls its target into view first.
