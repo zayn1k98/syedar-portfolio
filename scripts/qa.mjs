@@ -144,6 +144,8 @@ for (const route of ROUTES) {
   const named = async (to) => (await page.getByRole("button", { name: `Switch to ${to} theme`, exact: true }).count()) === 1;
   const before = await named("dark");
   await page.click("header button");
+  // The switch is drawn as a view transition, so the theme changes a frame after the click.
+  await page.waitForFunction(() => document.documentElement.dataset.theme === "dark", null, { timeout: 2000 }).catch(() => {});
   check("theme switch is named for the theme it leads to", before && (await named("light")) && !(await named("dark")));
   const after = await page.evaluate(() => document.documentElement.dataset.theme);
   await page.reload({ waitUntil: "domcontentloaded" });

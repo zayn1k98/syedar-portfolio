@@ -373,6 +373,13 @@ svg {
   }
 }
 
+/* The theme switch (Nav.tsx): the new theme is drawn over the old from the switch, with no cross-fade. */
+.theme-ink::view-transition-old(root),
+.theme-ink::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
 /* Clicks during a transition reach the page under it. */
 ::view-transition {
   pointer-events: none;

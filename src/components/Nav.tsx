@@ -5,18 +5,42 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { acts, navOrder, numeral, site, type ActId } from "@/content/site";
 import { caseStudies } from "@/content/case-studies";
+import { motionTokens } from "@/design/tokens";
 import { useActiveAct } from "@/lib/hooks";
 import styles from "./Nav.module.css";
 
-function switchTheme() {
+function switchTheme(e: React.MouseEvent<HTMLButtonElement>) {
   const root = document.documentElement;
   const next = root.dataset.theme === "dark" ? "light" : "dark";
-  root.classList.add("theme-switching");
-  root.dataset.theme = next;
-  try {
-    localStorage.setItem("theme", next);
-  } catch {}
-  setTimeout(() => root.classList.remove("theme-switching"), 450);
+  const set = () => {
+    root.dataset.theme = next;
+    try {
+      localStorage.setItem("theme", next);
+    } catch {}
+  };
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches || root.classList.contains("no-motion")) return set();
+  const ms = motionTokens.duration.medium * 1000;
+  if (!document.startViewTransition) {
+    // No view transitions: the colours blend instead.
+    root.classList.add("theme-switching");
+    set();
+    setTimeout(() => root.classList.remove("theme-switching"), ms + 30);
+    return;
+  }
+  // Ink: the new theme spreads from the switch in a circle until it covers the screen.
+  const b = e.currentTarget.getBoundingClientRect();
+  const x = b.left + b.width / 2;
+  const y = b.top + b.height / 2;
+  const r = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+  root.classList.add("theme-ink");
+  const t = document.startViewTransition(set);
+  t.ready.then(() =>
+    root.animate(
+      { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${r}px at ${x}px ${y}px)`] },
+      { duration: ms, easing: `cubic-bezier(${motionTokens.ease.inOut})`, pseudoElement: "::view-transition-new(root)" },
+    ),
+  );
+  t.finished.finally(() => root.classList.remove("theme-ink"));
 }
 
 function ThemeSwitch({ className }: { className?: string }) {
