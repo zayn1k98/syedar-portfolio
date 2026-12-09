@@ -212,6 +212,17 @@ svg {
   background-size: 100% 1px;
 }
 
+/* A small link's target grows to 24px tall or more without moving anything around it. */
+.hit {
+  position: relative;
+}
+
+.hit::after {
+  content: "";
+  position: absolute;
+  inset: -6px -4px;
+}
+
 /* Links inside running text are always underlined. */
 .textlink {
   color: var(--accent);

@@ -90,7 +90,7 @@ export function ActClose() {
                 // No file yet, so no link.
                 <Proof kind="placeholder">Résumé: to be added by Syed.</Proof>
               )}
-              <a href="#story" className="link">
+              <a href="#story" className="link hit">
                 Back to the start
               </a>
             </span>

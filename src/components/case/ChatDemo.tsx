@@ -117,7 +117,7 @@ export function ChatDemo() {
               </div>
               <div className={`meta ${styles.under}`}>
                 {m.from === "me" && <span>{m.status === "pending" ? "Sending…" : "Sent"}</span>}
-                <button type="button" className={styles.reply} onClick={() => reply(m)}>
+                <button type="button" className={`hit ${styles.reply}`} onClick={() => reply(m)}>
                   Reply<span className="sr-only"> to: {m.text}</span>
                 </button>
               </div>
