@@ -1,0 +1,21 @@
+/* The page's last line, in the pen's own hand (see ClosingLine.tsx). Its box is the one it was traced in. */
+.line {
+  position: relative;
+  display: inline-block;
+  font-family: var(--font-script);
+  font-size: clamp(2.25rem, 1.8rem + 2vw, 3.5rem);
+  line-height: 1;
+  white-space: nowrap;
+  color: var(--muted);
+}
+
+/* Traced: the text keeps its place and its words, and the written line over it is what shows. */
+.line[data-pen] {
+  color: transparent;
+}
+
+.pen {
+  position: absolute;
+  inset: 0;
+  color: var(--muted);
+}

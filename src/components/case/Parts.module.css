@@ -73,7 +73,12 @@
 }
 
 .related {
-  padding-block: var(--s12) calc(var(--s12) + 56px);
+  padding-top: var(--s12);
+}
+
+/* The last line, and room under it for the bar a phone keeps at the bottom of the screen. */
+.signOff {
+  padding-block: var(--s8) calc(var(--s12) + 56px);
 }
 
 .related ul {
@@ -124,7 +129,7 @@
 }
 
 @media (min-width: 640px) {
-  .related {
+  .signOff {
     padding-bottom: var(--s12);
   }
 

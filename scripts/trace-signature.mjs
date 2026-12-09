@@ -1,10 +1,13 @@
-// Turns the header signature into vector paths, for the opening (src/components/Signature.tsx).
+// Turns a line set in the script face into vector paths, for the pen (src/components/Signature.tsx): the header
+// signature, for the opening, and the page's last line, for the closing.
 //   npm run dev                       (or a production server)
 //   npm run trace:signature           (BASE=http://localhost:3000 by default)
-// Run it again whenever the name or the script typeface changes. Until then the opening shows the name
-// without writing it (see Intro.tsx).
+//   npm run trace:closing
+// SOURCE is the element whose text and type are traced, OUT the file written and NAME what it exports.
+// Run it again whenever that text or the script typeface changes. Until then the opening shows the name
+// without writing it (see Intro.tsx), and the last line is simply there (see ClosingLine.tsx).
 //
-// Two kinds of path come out of it, both in the units of the header signature's own box at 320px type.
+// Two kinds of path come out of it, both in the units of the source's own box at 320px type.
 //
 // 1. The letters: the typeface's own outlines, read from the font file the page serves and put where the
 //    browser itself puts each letter (so kerning is the browser's). They are then filled and compared, pixel
@@ -31,7 +34,9 @@ import * as fontkit from "fontkit";
 import { chromium } from "playwright-core";
 
 const BASE = process.env.BASE ?? "http://localhost:3000";
-const OUT = new URL("../src/lib/signature.ts", import.meta.url);
+const SOURCE = process.env.SOURCE ?? "header a";
+const OUT = new URL(process.env.OUT ?? "../src/lib/signature.ts", import.meta.url);
+const NAME = process.env.NAME ?? "signature";
 
 const browser = await chromium.launch({ channel: "chrome" });
 const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
@@ -39,10 +44,10 @@ await ctx.addInitScript(() => (window.__noIntro = true));
 const page = await ctx.newPage();
 await page.goto(BASE + "/", { waitUntil: "networkidle" });
 
-const traced = await page.evaluate(async () => {
+const traced = await page.evaluate(async (source) => {
   const SIZE = 320; // px per em while tracing: large enough that the hairlines survive
   const M = SIZE / 2; // room around the box for the swashes
-  const logo = document.querySelector("header a");
+  const logo = document.querySelector(source);
   const name = logo.textContent;
   const cs = getComputedStyle(logo);
   await document.fonts.load(`${SIZE}px ${cs.fontFamily}`, name);
@@ -162,7 +167,7 @@ const traced = await page.evaluate(async () => {
   const centre = [];
   for (let i = 0; i < W * H; i++) if (sk[i]) centre.push([X(i), Y(i), Math.round(dt[i] * 10) / 10]);
   return { name, family, fontUrl, SIZE, M, W, H, box: [box.width, box.height], baseline, textX, origins, placed, wordEnds, centre, png: canvas.toDataURL() };
-});
+}, SOURCE);
 
 const EM = traced.SIZE;
 const round = (n) => Math.round(n * 10) / 10;
@@ -171,7 +176,8 @@ const round = (n) => Math.round(n * 10) / 10;
 if (!traced.fontUrl) throw new Error(`no @font-face of "${traced.family}" holds every letter of "${traced.name}"`);
 const font = fontkit.create(Buffer.from(await (await fetch(traced.fontUrl)).arrayBuffer()));
 const set = font.layout(traced.name);
-if (set.glyphs.length !== [...traced.name].length) throw new Error(`${font.fullName} joins some letters of "${traced.name}" into one shape (${set.glyphs.length} shapes for ${traced.name.length} characters); this script places one outline per character`);
+// A shape may be more than one letter (the typeface's own "fi"): it goes where the browser put the first of them.
+if (set.glyphs.reduce((n, g) => n + g.codePoints.length, 0) !== [...traced.name].length) throw new Error(`${font.fullName} sets "${traced.name}" in shapes that do not add up to its letters`);
 const UNIT = EM / font.unitsPerEm;
 // An outline in the font's own units (y up), every step written from the last point: the shortest form.
 const outline = (glyph) => {
@@ -190,12 +196,14 @@ const outline = (glyph) => {
 };
 let advance = traced.textX;
 const letters = [];
+let c = 0; // the first letter the shape stands for
 set.glyphs.forEach((glyph, i) => {
   // The font's own arithmetic must put the letter where the browser did, or they are not setting the same thing.
   const here = advance + set.positions[i].xOffset * UNIT;
-  if (Math.abs(here - traced.origins[i]) > 0.75) throw new Error(`"${traced.name[i]}" (letter ${i + 1}) starts at ${round(traced.origins[i])} in the browser and at ${round(here)} by the font file's own spacing`);
-  if (glyph.path.commands.length) letters.push({ d: outline(glyph), x: round(traced.origins[i]) });
+  if (Math.abs(here - traced.origins[c]) > 0.75) throw new Error(`"${[...traced.name][c]}" (letter ${c + 1}) starts at ${round(traced.origins[c])} in the browser and at ${round(here)} by the font file's own spacing`);
+  if (glyph.path.commands.length) letters.push({ d: outline(glyph), x: round(traced.origins[c]) });
   advance += set.positions[i].xAdvance * UNIT;
+  c += glyph.codePoints.length;
 });
 // Filled, do they make the picture the browser makes of the same name in the same font?
 const same = await page.evaluate(
@@ -248,7 +256,7 @@ if (same.inside > 0) throw new Error("the outlines and the browser's letters are
 // The pen's way through each name, set down by hand: one list of points per stroke, in the units of DEBUG's
 // name-centre.png, which also marks where the centre line ends and forks. Between two points the pen takes
 // the shortest way along the centre line, so a loop needs a point on its far side, and going back down a
-// stem is two points: its end, then back. "light" after a point says the pen comes to it without pressure
+// stem is two points: its end, then back. ("free" is explained below.) "light" after a point says the pen comes to it without pressure
 // and leaves a hairline, however thick the ink is there: the way it climbs to the top of a d before it
 // comes down hard on the stem.
 const ROUTES = {
@@ -275,6 +283,38 @@ const ROUTES = {
     [[1877, 238], [1807, 250], [1777, 290], [1787, 323], [1853, 281], [1912, 223, "light"], [1850, 323], [1897, 294], [2070, 77, "light"], [1880, 322], [2017, 221], [1980, 322], [2108, 221], [2046, 321], [2173, 221], [2115, 321], [2243, 221], [2217, 323], [2276, 289]],
     // a, n
     [[2376, 237], [2333, 225], [2300, 257], [2273, 300], [2283, 323], [2353, 281], [2412, 223, "light"], [2345, 323], [2390, 300], [2470, 222], [2404, 321], [2537, 221], [2507, 323], [2583, 265]],
+  ],
+  // The page's last line. Each word in one stroke, then its bars and dots. A single i or l is one centre line
+  // up and down: up without pressure, back down hard. A bowl (g, o) is entered at its top and goes round
+  // to the left; a loop below the line (f, g) goes down its heavy side and back up its hairline.
+  "Still figuring it out.": [
+    // S: round the swash, up the hairline of the bowl, down the shade to the dot
+    [[186, 22], [62, 59], [141, 137], [155, 122, "light"], [234, 98], [276, 25], [204, 54], [141, 137], [80, 216], [13, 209]],
+    // t, i, l, l
+    [[315, 59], [204, 201], [264, 207], [336, 130, "light"], [264, 207], [296, 228], [342, 198], [503, -13, "light"], [342, 198], [360, 230], [410, 195], [574, -12, "light"], [415, 196], [440, 226], [492, 179], [496, 174, "free"]],
+    // the t's bar, the i's dot
+    [[251, 100], [330, 100]],
+    [[355, 88, "free"], [359, 85, "free"]],
+    // f: from its knot up the hairline of the top loop, down the stem to the bottom of the lower loop and up
+    // again; i; g; u, r, i, n, g
+    [[600, 163], [605, 192], [716, 94], [751, -9], [675, 85], [594, 215], [543, 289], [526, 356], [581, 295], [594, 215], [645, 208], [683, 199],
+      [750, 130, "light"], [683, 199], [709, 228], [756, 192],
+      [867, 157, "light"], [787, 165], [763, 193], [794, 225], [841, 192], [867, 157, "light"], [897, 133, "light"], [841, 192], [795, 259], [772, 281], [724, 335], [664, 343], [710, 303], [772, 281], [800, 262], [851, 232], [895, 203],
+      [967, 131, "light"], [895, 203], [924, 228], [969, 200], [1038, 131, "light"], [969, 200], [1020, 206], [1077, 136],
+      [1079, 119], [1077, 136], [1122, 156], [1081, 194], [1088, 231], [1132, 204],
+      [1207, 131, "light"], [1138, 205], [1179, 221], [1271, 131], [1241, 205], [1209, 232], [1241, 205, "light"], [1299, 154], [1341, 166], [1313, 233], [1385, 194],
+      [1490, 157, "light"], [1408, 166], [1385, 194], [1418, 224], [1464, 191], [1490, 157, "light"], [1519, 134, "light"], [1464, 191], [1417, 259], [1394, 281], [1349, 333], [1287, 342], [1336, 301], [1394, 281], [1417, 259], [1482, 226], [1530, 179], [1534, 174, "free"]],
+    // the i's dots
+    [[769, 88, "free"], [773, 85, "free"]],
+    [[1229, 88, "free"], [1233, 85, "free"]],
+    // i, t
+    [[1663, 131], [1593, 211], [1663, 200], [1783, 58, "light"], [1738, 104], [1669, 201], [1666, 232], [1745, 181], [1751, 174, "free"]],
+    [[1719, 100], [1798, 100]],
+    [[1685, 88, "free"], [1689, 85, "free"]],
+    // o, u, t, and the full stop
+    [[1907, 203], [1923, 134], [1862, 163], [1841, 229], [1907, 203], [1926, 206], [1946, 200], [2016, 131, "light"], [1946, 200], [1973, 229], [2018, 200], [2087, 131, "light"], [2018, 200], [2036, 230], [2079, 200], [2196, 59, "light"], [2154, 104], [2085, 200], [2080, 231], [2163, 178], [2166, 174, "free"]],
+    [[2134, 100], [2213, 100]],
+    [[2167, 223, "free"], [2172, 219, "free"]],
   ],
 };
 const HAIR = EM * 0.01; // half the width of a line made without pressure
@@ -320,6 +360,8 @@ const RING = [[0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -
 const ways = (x, y) => RING.map(([dx, dy]) => half.has(at(x + dx, y + dy))).filter((on, k, ring) => on && !ring[(k + 7) % 8]).length;
 const marks = [];
 for (const [x, y] of traced.centre) if (ways(x, y) !== 2 && !marks.some((m) => m[2] === ways(x, y) && dist(m, [x - M, y - M]) < 6)) marks.push([x - M, y - M, ways(x, y)]);
+// And the line itself, as [x, y, half the ink's width there] in the same units, for a route to be read off by a script.
+if (process.env.DEBUG) writeFileSync(`${process.env.DEBUG}-centre.json`, JSON.stringify(traced.centre.map(([x, y, t]) => [x - M, y - M, t])));
 if (process.env.DEBUG) console.log(`The centre line ends at ${marks.filter((m) => m[2] === 1).map((m) => m.slice(0, 2).join(",")).join("  ")}\nand forks at ${marks.filter((m) => m[2] > 2).map((m) => m.slice(0, 2).join(",")).join("  ")}`);
 await save(
   "centre",
@@ -406,13 +448,26 @@ const curve = (pts) => {
   return `M${p[0].join(" ")}Q${p[1].join(" ")} ${mids.join("T")}L${p.at(-1).join(" ")}`;
 };
 
+// "free" after a point puts it off the centre line, where the ink runs on past the line's end: the tip of a
+// hairline, or the long way of an oval dot (whose centre line is a pixel or two). The pen goes to it or from
+// it straight, as wide as the ink where it leaves the line.
+const off = new Map(); // half the ink's width along those straight ways
+const thick = (p) => half.get(at(...p)) ?? traced.centre.reduce((a, b) => (dist(a, p) <= dist(b, p) ? a : b))[2];
+const straight = (a, b) => {
+  const [n, w] = [Math.max(1, Math.round(dist(a, b))), thick(a)];
+  const line = Array.from({ length: n + 1 }, (_, i) => [Math.round(a[0] + ((b[0] - a[0]) * i) / n), Math.round(a[1] + ((b[1] - a[1]) * i) / n)]);
+  for (const p of line) if (!half.has(at(...p))) off.set(at(...p), w);
+  return line.filter((p, i) => i === 0 || at(...p) !== at(...line[i - 1]));
+};
+
 const strokes = route.map((points, n) => {
-  const stops = points.map(snap);
+  const free = points.map((p) => p[2] === "free");
+  const stops = points.map((p, i) => (free[i] ? [p[0] + M, p[1] + M] : snap(p)));
   const trail = [stops[0]];
   const light = [false]; // was the pen light on its way to this pixel of the trail?
   const given = [];
   for (let i = 1; i < stops.length; i++) {
-    for (const p of way(stops[i - 1], stops[i]).slice(1)) {
+    for (const p of (free[i] || free[i - 1] ? straight : way)(stops[i - 1], stops[i]).slice(1)) {
       trail.push(p);
       light.push(points[i][2] === "light");
     }
@@ -429,7 +484,7 @@ const strokes = route.map((points, n) => {
   for (let r = 0; r + 1 < parts.length; r++) {
     const run = trail.slice(parts[r], parts[r + 1] + 1);
     const soft = light[parts[r] + 1];
-    const h = run.map((p) => half.get(at(...p)));
+    const h = run.map((p) => half.get(at(...p)) ?? off.get(at(...p)));
     // At a fork the centre line is as far from an edge as the thickest line that meets there. This line keeps
     // its own weight through it: what it had on the way in, turning steadily into what it has on the way out.
     const far = [0];
@@ -624,10 +679,10 @@ const out = {
 
 writeFileSync(
   OUT,
-  `// Written by scripts/trace-signature.mjs (npm run trace:signature). Do not edit by hand.
-// The signature as paths: the typeface's own outlines, and the pen strokes that write them, in the order they
-// are written. Strokes are in the units of a box ${out.box[0]} x ${out.box[1]}, the header signature's own at ${out.size}px type.
-export const signature = ${JSON.stringify(out, null, 1).replace(/\n\s+(?=[^{}\[\]]*[}\]])/g, " ")};
+  `// Written by scripts/trace-signature.mjs (npm run trace:${NAME}). Do not edit by hand.
+// "${out.name}" as paths: the typeface's own outlines, and the pen strokes that write them, in the order they
+// are written. Strokes are in the units of a box ${out.box[0]} x ${out.box[1]}, the source's own (${SOURCE}) at ${out.size}px type.
+export const ${NAME} = ${JSON.stringify(out, null, 1).replace(/\n\s+(?=[^{}\[\]]*[}\]])/g, " ")};
 `,
 );
 const count = out.pen.reduce((s, x) => s + x.pieces.length, 0);

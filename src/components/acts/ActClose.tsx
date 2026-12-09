@@ -3,6 +3,7 @@ import { closing } from "@/content/acts";
 import { claims } from "@/content/claims";
 import { site } from "@/content/site";
 import { Chapter } from "@/components/Chapter";
+import { ClosingLine } from "@/components/ClosingLine";
 import { Proof } from "@/components/Proof";
 import { ActLabel } from "./ActLabel";
 import styles from "./acts.module.css";
@@ -73,7 +74,9 @@ export function ActClose() {
         className={styles.coda}
       >
         <footer className={`wrap ${styles.footer}`}>
-          <p className={styles.lastLine}>{closing.lastLine}</p>
+          <p>
+            <ClosingLine text={closing.lastLine} />
+          </p>
           <div className={`small ${styles.footerRow}`}>
             <span>
               {site.name}, {claims.year.value}

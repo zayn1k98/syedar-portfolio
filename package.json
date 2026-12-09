@@ -11,7 +11,8 @@
     "docs:verify": "node scripts/verification-sheet.mjs",
     "qa": "node scripts/qa.mjs",
     "perf:scroll": "node scripts/scroll-perf.mjs",
-    "trace:signature": "node scripts/trace-signature.mjs"
+    "trace:signature": "node scripts/trace-signature.mjs",
+    "trace:closing": "SOURCE='[data-closing]' OUT=../src/lib/closing.ts NAME=closing node scripts/trace-signature.mjs"
   },
   "dependencies": {
     "@react-three/drei": "^10.7.9",

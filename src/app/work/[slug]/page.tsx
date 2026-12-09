@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { caseStudies } from "@/content/case-studies";
-import { CaseHero, Related } from "@/components/case/Parts";
+import { CaseHero, Related, SignOff } from "@/components/case/Parts";
 import { layouts } from "@/components/case/layouts";
 
 // Every case study is prerendered, so navigation waits for the finished page rather than
@@ -35,6 +35,7 @@ export default async function CaseStudyPage({ params }: PageProps<"/work/[slug]"
       <CaseHero study={study} />
       <Layout study={study} />
       <Related slug={slug} />
+      <SignOff />
     </article>
   );
 }

@@ -1,7 +1,9 @@
 import { ViewTransition } from "react";
 import Link from "next/link";
+import { closing } from "@/content/acts";
 import { caseIndex, caseStudies } from "@/content/case-studies";
 import { SECTION_LABELS, type CaseStudy, type SectionKey } from "@/content/case-studies/types";
+import { ClosingLine } from "@/components/ClosingLine";
 import { Proof } from "@/components/Proof";
 import styles from "./Parts.module.css";
 
@@ -114,5 +116,16 @@ export function Related({ slug }: { slug: string }) {
         </Link>
       </p>
     </nav>
+  );
+}
+
+/** A case study ends as the home page does: on its last line, written by the pen (ClosingLine). */
+export function SignOff() {
+  return (
+    <footer className={`wrap ${styles.signOff}`}>
+      <p>
+        <ClosingLine text={closing.lastLine} />
+      </p>
+    </footer>
   );
 }
