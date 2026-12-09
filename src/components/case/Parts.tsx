@@ -1,3 +1,4 @@
+import { ViewTransition } from "react";
 import Link from "next/link";
 import { caseIndex, caseStudies } from "@/content/case-studies";
 import { SECTION_LABELS, type CaseStudy, type SectionKey } from "@/content/case-studies/types";
@@ -18,7 +19,9 @@ export function CaseHero({ study }: { study: CaseStudy }) {
           Work
         </Link>
       </p>
-      <h1 className={styles.title}>{study.title}</h1>
+      <ViewTransition name={`title-${study.slug}`} share="morph" default="none">
+        <h1 className={styles.title}>{study.title}</h1>
+      </ViewTransition>
       <p className={styles.hook}>{study.hook}</p>
       <ul className={`meta ${styles.tags}`}>
         {study.tags.map((t) => (

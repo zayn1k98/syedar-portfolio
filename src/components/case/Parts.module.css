@@ -21,6 +21,7 @@
 }
 
 .title {
+  justify-self: start; /* as wide as the words, so it morphs as words */
   font-family: var(--font-body);
   font-size: var(--t-lede);
   font-weight: 500;

@@ -356,6 +356,28 @@ svg {
   animation-timing-function: var(--ease-in-out);
 }
 
+/* A work title moving between the list and its case study (ActThree, CaseHero). A little blur in the middle
+   hides the scaling of the text while the two sizes cross. */
+::view-transition-group(.morph) {
+  animation-duration: var(--dur-m);
+  animation-timing-function: var(--ease-in-out);
+}
+
+::view-transition-image-pair(.morph) {
+  animation-name: via-blur;
+}
+
+@keyframes via-blur {
+  40% {
+    filter: blur(2px);
+  }
+}
+
+/* Clicks during a transition reach the page under it. */
+::view-transition {
+  pointer-events: none;
+}
+
 /* ---------- Motion off ---------- */
 
 @media (prefers-reduced-motion: reduce) {

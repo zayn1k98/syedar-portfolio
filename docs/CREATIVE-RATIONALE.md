@@ -72,6 +72,8 @@ Motion is used where it explains something. All of it runs on one set of tokens:
 
 Text does not fade or rise into place; it is simply there. Only drawings arrive, and they arrive the way the line does: when the line's pen tip (68% down the screen, the same point that draws the line and its branches) reaches a drawing, each of its strokes is drawn along its own length, one after another, and its labels and dashed lines come in under them. The dots that travel the drawings pause while a drawing is off screen.
 
+Opening a case study from the work list, its title moves from the row into the top of the page rather than being replaced, and "Back to all work" moves it back. (The browser's own Back and Forward buttons do not animate: the router keeps those instant so the reader's place is restored exactly.)
+
 There are exactly three 3D moments (the knot, the point cloud, the system model), each showing something a flat drawing shows less well. Each has a 2D version that paints first, and is all a phone ever loads.
 
 ### Beneath the Surface

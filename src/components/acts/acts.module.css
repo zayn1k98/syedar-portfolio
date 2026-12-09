@@ -235,6 +235,7 @@
 
 .rowTitle {
   grid-area: title;
+  justify-self: start; /* as wide as the words, so it morphs as words (see ActThree) */
   font-family: var(--font-display);
   font-size: var(--t-h2);
   line-height: 1;
