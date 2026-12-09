@@ -23,9 +23,12 @@
   text-align: left;
   border-bottom: 1px solid var(--rule);
   color: var(--muted);
-  transition:
-    color var(--dur-s) var(--ease-out),
-    padding-left var(--dur-m) var(--ease-out);
+  transition: color var(--dur-s) var(--ease-out);
+}
+
+.choice::before,
+.choice > span {
+  transition: transform var(--dur-m) var(--ease-out);
 }
 
 .choice::before {
@@ -39,7 +42,11 @@
 
 .choice:hover {
   color: var(--ink);
-  padding-left: 4px;
+}
+
+.choice:hover::before,
+.choice:hover > span {
+  transform: translateX(4px);
 }
 
 .choice[aria-pressed="true"] {

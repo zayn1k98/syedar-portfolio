@@ -56,7 +56,7 @@ export function EmbeddingSpace() {
                 aria-pressed={i === selected}
                 onClick={() => setSelected(i)}
               >
-                {p.label}
+                <span>{p.label}</span>
               </button>
             </li>
           ))}

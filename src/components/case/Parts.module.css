@@ -77,7 +77,10 @@
   gap: var(--s2);
   padding-block: var(--s3);
   border-bottom: 1px solid var(--rule);
-  transition: padding-left var(--dur-m) var(--ease-out);
+}
+
+.relatedLink > :not(.arrow) {
+  transition: transform var(--dur-m) var(--ease-out);
 }
 
 .relatedTitle {
@@ -93,8 +96,8 @@
     color var(--dur-s) var(--ease-out);
 }
 
-.relatedLink:hover {
-  padding-left: 4px;
+.relatedLink:hover > :not(.arrow) {
+  transform: translateX(4px);
 }
 
 .relatedLink:hover .arrow {

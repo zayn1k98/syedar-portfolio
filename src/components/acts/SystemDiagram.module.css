@@ -138,11 +138,17 @@
   padding-block: var(--s2);
   text-align: left;
   border-bottom: 1px solid var(--rule);
-  transition: padding-left var(--dur-m) var(--ease-out);
+}
+
+/* The contents step in, not the row, so its rule stays put (and nothing is laid out again on hover). */
+.layer > * {
+  transition: transform var(--dur-m) var(--ease-out);
 }
 
 .layer .meta {
-  transition: color var(--dur-s) var(--ease-out);
+  transition:
+    color var(--dur-s) var(--ease-out),
+    transform var(--dur-m) var(--ease-out);
 }
 
 .layerText {
@@ -161,9 +167,9 @@
   max-width: 52ch;
 }
 
-.layer:hover,
-.layer[aria-pressed="true"] {
-  padding-left: 4px;
+.layer:hover > *,
+.layer[aria-pressed="true"] > * {
+  transform: translateX(4px);
 }
 
 .layer[aria-pressed="true"] .meta,
