@@ -1,16 +1,17 @@
-/* The page's last line, in the pen's own hand (see ClosingLine.tsx). Its box is the one it was traced in. */
+/* The page's last line, in the pen's own hand (see ClosingLine.tsx). Its box is the one it was traced in.
+   One line, never wrapped: so it is never wider than the page (about 7em), however large the type is set. */
 .line {
   position: relative;
   display: inline-block;
   font-family: var(--font-script);
-  font-size: clamp(2.25rem, 1.8rem + 2vw, 3.5rem);
+  font-size: min(clamp(2.25rem, 1.8rem + 2vw, 3.5rem), (100vw - 2 * var(--margin)) / 7);
   line-height: 1;
   white-space: nowrap;
   color: var(--muted);
 }
 
-/* Traced: the text keeps its place and its words, and the written line over it is what shows. */
-.line[data-pen] {
+/* Traced, with script: the written line over the text is what shows. Without script, the text. */
+:global(:root.js) .line[data-pen] {
   color: transparent;
 }
 

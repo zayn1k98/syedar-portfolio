@@ -495,6 +495,18 @@ for (const route of ROUTES) {
   check("Act IV: dots travel their paths, a chosen layer lights up, no dots with reduced motion", moving.dots >= 8 && moving.parked === 0 && first === 4 && fourth === 7 && still.dots === 0, JSON.stringify({ moving, first, fourth, still }));
 }
 
+// 5c. The last line: hidden until it is in view, then written by the pen, and the drawing is of the text under it.
+for (const [path, width] of [["/", 390], [`/work/${CASES[0]}`, 1440]]) {
+  const page = await open(path, { width });
+  const before = await page.evaluate(() => document.querySelector("[data-closing] svg")?.hasAttribute("data-written"));
+  await scrollThrough(page);
+  await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+  const written = await page.waitForFunction(() => document.querySelector("[data-closing] svg[data-written]"), null, { timeout: 4000 }).then(() => true, () => false);
+  const same = await page.evaluate(() => { const l = document.querySelector("[data-closing]"); return l.querySelector("svg").getAttribute("aria-label") === l.textContent; });
+  check(`${path} @${width}: the last line is written by the pen once it is in view, over its own text`, before === false && written && same && !page.problems.length, JSON.stringify({ before, written, same, problems: page.problems }));
+  await page.context().close();
+}
+
 // 6. Reduced motion: no 3D, no smooth scrolling, no sticky opening, line and text fully visible.
 {
   const page = await open("/", { reduced: true });
@@ -505,8 +517,9 @@ for (const route of ROUTES) {
     heroHeight: document.querySelector("#story").offsetHeight / innerHeight,
     clipped: [...document.querySelectorAll("[data-thread]")].filter((s) => getComputedStyle(s).clipPath !== "none").length,
     dim: [...document.querySelectorAll("[data-words] span, [data-reveal], #story a, #story h1 span, #story p")].filter((s) => +getComputedStyle(s).opacity < 1).length,
+    unwritten: document.querySelectorAll("[data-closing] svg:not([data-written])").length,
   }));
-  check("reduced motion gives a static page with everything visible", info.canvas === 0 && !info.lenis && info.heroHeight < 1.2 && info.clipped === 0 && info.dim === 0, JSON.stringify(info));
+  check("reduced motion gives a static page with everything visible", info.canvas === 0 && !info.lenis && info.heroHeight < 1.2 && info.clipped === 0 && info.dim === 0 && info.unwritten === 0, JSON.stringify(info));
   await page.context().close();
 }
 
