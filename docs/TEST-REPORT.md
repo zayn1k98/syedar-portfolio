@@ -18,13 +18,17 @@ The old Act IV probes (travelling dots, layer buttons) were replaced. With 3D li
 
 **Draw calls** (phase): 77 to 118 across the story.
 
-**Scroll** (phase): `CPU=4 npm run perf:scroll` probe, 2,850 frames: median, 95th and 99th percentile all 16.7 ms (60 Hz); 8 tasks over 16.7 ms, the longest 23.8 ms, all inside the scene's frame callback.
+**Scroll** (phase): `CPU=4 npm run perf:scroll` probe, 2,850 frames: median, 95th and 99th percentile all 16.7 ms (60 Hz); 8 tasks over 16.7 ms, the longest 23.8 ms, all inside the scene's frame callback. After Phase H (the thread and the state links uploaded only when they move), three runs: 0 tasks over 16.7 ms, the longest 8.2 to 9.6 ms, p99 16.8 ms. The 23.8 ms tasks did not reproduce before the change either, so the change is not proven to be what removed them.
+
+**Scrolling at 120 Hz** (`HEADED=1 npm run perf:scroll`, plugged in, 72% battery, top to bottom, light and dark): about 2,535 frames, median 8.3 ms, p99 10.3 ms, 0 frames over 12 ms; 0 main-thread tasks over 8.3 ms, the longest 4.1 ms. Through Act IV alone: 1,394 frames, p95 10.1 ms, 0 slow.
 
 **Home HTML:** 33.7 KB gzip (32.3 KB before this branch).
 
-**Lighthouse:** not yet run on this build.
+**Lighthouse** (`/`, 5 runs each, production build of fcc11f9): mobile 100 in all 5, LCP median 1,062 ms, TBT 42 ms, CLS 0; desktop 100 in all 5, LCP median 291 ms, TBT 0, CLS 0. The same as before this branch (mobile LCP 1.06 s).
 
-**Not yet run:** 120 Hz scroll (`HEADED=1 npm run perf:scroll`), a real phone, Firefox.
+**Touch** (Phase H, emulated in Chrome at 820x1180 and 1024x1366 with CDP swipes): 3D live, beats progress, no scroll trapping, the essay links open on tap.
+
+**Not run:** a real phone or tablet; Firefox (Playwright's Firefox 159 is installed but exits at launch with "Could not find profile folder", outside the sandbox too); touch in WebKit.
 
 ## Design audit build (9 December 2026)
 
