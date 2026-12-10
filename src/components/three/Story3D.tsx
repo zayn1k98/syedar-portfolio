@@ -89,6 +89,29 @@ const bounds = new Float32Array((SETS + 1) * 4);
 const labelEls: (HTMLSpanElement | null)[] = [];
 const tagEls: (HTMLSpanElement | null)[] = [];
 
+/**
+ * What the thread was last drawn from (its control points, then each run's ends): when nothing in it moved, as while
+ * the camera holds in an essay, the curve is not sampled again and nothing is uploaded.
+ */
+let threadKey = new Float32Array(0);
+function threadMoved(t0a: number, t1a: number, t0b: number, t1b: number) {
+  const n = ctrl.length * 3;
+  if (threadKey.length !== n + 4) threadKey = new Float32Array(n + 4).fill(NaN);
+  let moved = threadKey[n] !== Math.fround(t0a) || threadKey[n + 1] !== Math.fround(t1a) || threadKey[n + 2] !== Math.fround(t0b) || threadKey[n + 3] !== Math.fround(t1b);
+  for (let i = 0; i < ctrl.length; i++) {
+    const c = ctrl[i];
+    if (threadKey[i * 3] !== Math.fround(c.x) || threadKey[i * 3 + 1] !== Math.fround(c.y) || threadKey[i * 3 + 2] !== Math.fround(c.z)) moved = true;
+    threadKey[i * 3] = c.x;
+    threadKey[i * 3 + 1] = c.y;
+    threadKey[i * 3 + 2] = c.z;
+  }
+  threadKey[n] = t0a;
+  threadKey[n + 1] = t1a;
+  threadKey[n + 2] = t0b;
+  threadKey[n + 3] = t1b;
+  return moved;
+}
+
 /** Writes the curve from t0 to t1 into a line's segment buffer (exact at both ends); returns the segment count. */
 function writeRun(a: Float32Array, t0: number, t1: number) {
   if (t1 <= t0) return 0;
@@ -272,7 +295,10 @@ function Scene({ active, onReady }: SceneProps) {
         // An added row: dashed while pending, greyed if its save failed, solid once confirmed.
         const n = part.id === "newCard0" ? 0 : 1;
         const ok = out.row[n * 2], failed = out.row[n * 2 + 1];
+        // Failed: muted, and broken into short dashes far apart.
         m.dash.color.copy(tone.ink).lerp(tone.muted, failed);
+        m.dash.dashSize = 0.05 - 0.035 * failed;
+        m.dash.gapSize = 0.04 + 0.05 * failed;
         m.dash.opacity = (0.3 + 0.7 * k) * vis * (1 - ok);
         m.edge.opacity *= ok;
         m.fill.opacity *= (0.45 + 0.55 * ok) * (1 - 0.5 * failed);
@@ -281,12 +307,19 @@ function Scene({ active, onReady }: SceneProps) {
     const root = INDEX.root;
     treeMat.opacity = (0.3 + 0.6 * out.weight[root]) * out.vis[root];
     // The network is drawn as its gap opens: packed, the device and the server are one object.
-    dashed.color.copy(tone.muted).lerp(tone.ink, out.cut * 0.6);
-    dashed.opacity = (0.35 + 0.65 * Math.max(out.weight[INDEX.network], out.cut)) * out.network;
+    const parted = Math.min(1, out.cut);
+    dashed.color.copy(tone.muted).lerp(tone.ink, parted * 0.6);
+    dashed.opacity = (0.35 + 0.65 * Math.max(out.weight[INDEX.network], parted)) * out.network;
 
     // The state tree's links follow its cells.
-    for (let n = 0; n < TREE_ENDS.length; n++) for (let c = 0; c < 3; c++) treeLinks[n * 3 + c] = pos[TREE_ENDS[n] * 3 + c];
-    if (tree.current) tree.current.geometry.attributes.position.needsUpdate = true;
+    let treeMoved = false;
+    for (let n = 0; n < TREE_ENDS.length; n++)
+      for (let c = 0; c < 3; c++) {
+        const x = pos[TREE_ENDS[n] * 3 + c];
+        if (treeLinks[n * 3 + c] !== x) treeMoved = true;
+        treeLinks[n * 3 + c] = x;
+      }
+    if (tree.current && treeMoved) tree.current.geometry.attributes.position.needsUpdate = true;
 
     // Framing: the whole system as it stands, or an essay's parts, crossfaded, into the right half on desktop or the
     // band on a tablet. Bounds are on the camera's right and up axes, in world units.
@@ -380,14 +413,17 @@ function Scene({ active, onReady }: SceneProps) {
     // title bar.
     const cut = (out.cut * 0.45) / (ctrl.length - 1);
     const [a, b] = lines.current;
+    const t0a = out.inside * atPort(0), t1a = Math.min(end, atPort(NETWORK) - cut), t0b = atPort(NETWORK) + cut;
     if (a && b) {
-      const da = (a.geometry.attributes.instanceStart as InterleavedBufferAttribute).data;
-      const db = (b.geometry.attributes.instanceStart as InterleavedBufferAttribute).data;
-      a.geometry.instanceCount = writeRun(da.array as Float32Array, out.inside * atPort(0), Math.min(end, atPort(NETWORK) - cut));
-      b.geometry.instanceCount = writeRun(db.array as Float32Array, atPort(NETWORK) + cut, end);
       b.material.opacity = 0.25 + 0.75 * out.far;
-      da.needsUpdate = true;
-      db.needsUpdate = true;
+      if (threadMoved(t0a, t1a, t0b, end)) {
+        const da = (a.geometry.attributes.instanceStart as InterleavedBufferAttribute).data;
+        const db = (b.geometry.attributes.instanceStart as InterleavedBufferAttribute).data;
+        a.geometry.instanceCount = writeRun(da.array as Float32Array, t0a, t1a);
+        b.geometry.instanceCount = writeRun(db.array as Float32Array, t0b, end);
+        da.needsUpdate = true;
+        db.needsUpdate = true;
+      }
     }
 
     // Signals: beads on the thread, a fixed size on screen, greyed when stalled.
@@ -398,7 +434,8 @@ function Scene({ active, onReady }: SceneProps) {
       m.visible = o > 0.002;
       if (!m.visible) continue;
       curve.getPoint(atPort(out.sig[s * 3 + 1]), m.position);
-      m.scale.setScalar(8 / zoom);
+      // A held (failed) request is larger, so it reads in the parted thread.
+      m.scale.setScalar((8 + 5 * out.sig[s * 3 + 2]) / zoom);
       sigMats[s].color.copy(tone.thread).lerp(tone.muted, out.sig[s * 3 + 2]);
       sigMats[s].opacity = o;
     }
