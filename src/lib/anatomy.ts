@@ -224,10 +224,10 @@ export const LABELS: { part: string; at: V3 }[] = [
  */
 export const TAGS: { text: string; part: string; at: V3; side: "left" | "right"; on?: number }[] = [
   { text: "Detect", part: "stage0", at: [0.22, -0.3, 0.21], side: "right" },
-  { text: "Match", part: "slot", at: [0.22, -0.3, 0.33], side: "right" },
+  { text: "Match", part: "stage1", at: [0.3, -0.35, 0.21], side: "right" },
   { text: "Answer", part: "stage2", at: [0.22, -0.3, 0.21], side: "right" },
   { text: "Server", part: "logic1", at: [0.3, 0.2, 0], side: "right" },
-  { text: "On the phone", part: "local1", at: [-0.4, 0, 0], side: "left" },
+  { text: "On the phone", part: "local1", at: [-0.3, -0.55, 0], side: "left" },
   // On the thread, where the held request waits (`on`: a place along the ports).
   { text: "Only if unsure", part: "network", at: [0, 0, 0], side: "right", on: 6.5 },
   { text: "Shown at once", part: "newCard0", at: [1.1, 0, 0], side: "right" },
@@ -245,10 +245,11 @@ const TAG = Object.fromEntries(TAGS.map((t, i) => [`${t.text}@${t.part}`, i]));
  * The essays' framings, close in on the parts each one is about: as a bit per part. Parts that move during an essay
  * are left out, so the camera holds still while they do; the rest of the system runs on out of frame, subordinate.
  * 0 offline (the pipeline, the gap, the server), 1 optimistic (window, state, the API client), 2 optimistic widened
- * (the save's way on to storage), 3 mvvm (the two sockets and the pipeline, with room for the module being swapped).
+ * (the save's way on to storage), 3 mvvm (the two sockets and the pipeline, with room for the module being swapped),
+ * 4 the rebuild's operational pass (the packed core, before the window closes over it).
  */
-export const SETS = 4;
-export const SET_PAD = [0.1, 0.1, 0, 0.5];
+export const SETS = 5;
+export const SET_PAD = [0.1, 0.1, 0, 0.5, 0.15];
 const movers = new Set(matching(/^(card|avatar|line|new|composer|stage1|stageSocket1|alt)/));
 const front = (i: number) => PARTS[i].slot <= S.services;
 const PIPELINE = /^(stage|stageSocket|slot|pipe|api|coreSocket)/;
@@ -259,7 +260,7 @@ export const SET_OF = PARTS.map((p, i) => {
   const optimistic = ["window", "titlebar", "sidebar"].includes(p.id) || p.slot === S.state || /^(api|coreSocket)/.test(p.id);
   const wider = optimistic || PIPELINE.test(p.id) || p.slot === S.network || p.slot === S.backend || p.id === "remote3";
   const mvvm = PIPELINE.test(p.id) || STATE_Q.test(p.id);
-  return (offline ? 1 : 0) | (optimistic ? 2 : 0) | (wider ? 4 : 0) | (mvvm ? 8 : 0);
+  return (offline ? 1 : 0) | (optimistic ? 2 : 0) | (wider ? 4 : 0) | (mvvm ? 8 : 0) | (p.slot !== S.interface ? 16 : 0);
 });
 
 /** Each essay's cast, as a flag per part: the parts outside it step back while it plays. */
@@ -293,7 +294,7 @@ const REBUILD = ESSAY + 3;
  * offset at the middle of its way. Storage settles where it is and the rest gathers onto it, each from its own side.
  */
 const HOME: [number, number][] = [
-  [0.56, 0.8], // interface, last
+  [0.62, 0.9], // interface, last
   [0.44, 0.66], // state
   [0.3, 0.55], // services
   [0.28, 0.5], // local store
@@ -445,12 +446,14 @@ export function sample(p: number, out: Sample) {
     slotX[i] = AXIS[0] * -slotZ[i];
   }
   // The rebuild: each slot comes home to its packed place, the whole packed onto storage where storage is.
+  // Gathered a little open at first, so the operational pass can be followed through it; closed after.
   const r = p - REBUILD;
-  const base = slotZ[S.remote] - SLOTS[S.remote].z * PACK;
+  const spread = PACK + 0.6 * (1 - seg(r, 0.8, 0.95));
+  const base = slotZ[S.remote] - SLOTS[S.remote].z * spread;
   for (let i = 0; i < SLOTS.length; i++) {
     const a = r > 0 ? seg(r, HOME[i][0], HOME[i][1]) : 0;
     const bow = 4 * a * (1 - a);
-    slotZ[i] += (SLOTS[i].z * PACK + base - slotZ[i]) * a;
+    slotZ[i] += (SLOTS[i].z * spread + base - slotZ[i]) * a;
     slotX[i] = AXIS[0] * -slotZ[i];
     for (let c = 0; c < 3; c++) slotOff[i * 3 + c] = ARC[i][c] * bow;
   }
@@ -466,15 +469,16 @@ export function sample(p: number, out: Sample) {
   const u1 = p - ESSAY, u2 = p - ESSAY - 1, u3 = p - ESSAY - 2;
   const e1 = essay(p, ESSAY), e2 = essay(p, ESSAY + 1), e3 = essay(p, ESSAY + 2);
   // optimistic: the framing widens to follow the save to storage and back.
-  const wide = 0.6 * pulse(u2, 0.22, 0.3, 0.5, 0.58);
+  // Widened (restrained) for the save's way to storage, and again while the second one is held at the network.
+  const wide = 0.6 * (pulse(u2, 0.22, 0.3, 0.5, 0.58) + pulse(u2, 0.64, 0.7, 0.86, 0.9));
   // Offline: the server side steps back while the link is down, and comes back before the beat ends.
   const remote = 1 - 0.7 * pulse(u1, 0.41, 0.48, 0.72, 0.77);
   // mvvm: the replaceable module alone; everything else steps back.
   const iso = pulse(u3, 0.34, 0.4, 0.66, 0.72);
   // Rebuilt: one pass of the thread through the whole, seen through the window; then the system rests, quieter.
-  const xray = pulse(p - REBUILD, 0.85, 0.88, 0.95, 0.98);
+  const xray = pulse(p - REBUILD, 0.56, 0.6, 0.8, 0.84);
   out.rest = ease((p - REBUILD - 1) / 0.5);
-  out.room = 1.2 * ease((p - REBUILD - 0.4) / 0.45);
+  out.room = 1.2 * ease((p - REBUILD - 0.78) / 0.32);
 
   for (let i = 0; i < PARTS.length; i++) {
     const part = PARTS[i];
@@ -494,7 +498,7 @@ export function sample(p: number, out: Sample) {
     );
     // Inside the assembled object a part is linework, until its slot comes out, and again once the window is back
     // in front of it; the operational pass looks through the window for a moment.
-    let solid = part.slot === S.interface ? 1 : within(p, SLOTS[part.slot].beat) * (1 - seg(r, 0.72, 0.86));
+    let solid = part.slot === S.interface ? 1 : within(p, SLOTS[part.slot].beat) * (1 - seg(r, 0.84, 0.94));
     solid = part.slot === S.interface ? solid * (1 - 0.5 * xray) : Math.max(solid, 0.25 * xray);
     let w = layerWeight[layer < 0 ? LAYERS : layer] * solid;
     const aside = e1 * +!CAST1[i] + e2 * (1 - wide) * +!CAST2[i] + e3 * +!CAST3[i];
@@ -518,6 +522,7 @@ export function sample(p: number, out: Sample) {
   out.frame[1] = e2 * (1 - wide);
   out.frame[2] = e2 * wide;
   out.frame[3] = e3;
+  out.frame[4] = pulse(p - REBUILD, 0.48, 0.6, 0.8, 0.92);
   out.inside = ease((p - ESSAY + 0.1) / 0.2);
   out.far = remote * (1 - 0.6 * (e2 * (1 - wide) + e3));
   out.sig.fill(0);
@@ -534,12 +539,12 @@ export function sample(p: number, out: Sample) {
     // Held just short of the parted thread (it parts 0.45 of a port either side of the network).
     const held = P.network - 0.5;
     signal(out, 1, pulse(u1, 0.62, 0.63, 0.85, 0.86), P.state + (P.match - P.state) * seg(u1, 0.63, 0.66) + (held - P.match) * seg(u1, 0.68, 0.71) + (P.logic - held) * seg(u1, 0.75, 0.8) - (P.logic - P.match) * seg(u1, 0.8, 0.85));
-    out.tag[TAG["Detect@stage0"]] = out.tag[TAG["Match@slot"]] = out.tag[TAG["Answer@stage2"]] = pulse(u1, 0.22, 0.26, 0.84, 0.88);
+    out.tag[TAG["Detect@stage0"]] = out.tag[TAG["Match@stage1"]] = out.tag[TAG["Answer@stage2"]] = pulse(u1, 0.22, 0.26, 0.84, 0.88);
     out.tag[TAG["Server@logic1"]] = Math.max(pulse(u1, 0.12, 0.15, 0.22, 0.25), pulse(u1, 0.76, 0.79, 0.86, 0.89));
     out.tag[TAG["On the phone@local1"]] = pulse(u1, 0.46, 0.5, 0.6, 0.64);
     out.tag[TAG["Only if unsure@network"]] = pulse(u1, 0.68, 0.71, 0.76, 0.79);
   }
-  out.cut = pulse(u1, 0.37, 0.43, 0.72, 0.75);
+  out.cut = pulse(u1, 0.37, 0.43, 0.72, 0.75) + pulse(u2, 0.68, 0.71, 0.84, 0.87);
 
   // ---- "Show the result, then confirm it." ----
   // The button is pressed; a row is added at once, pending; the state's queue takes it; the request goes to storage
@@ -556,21 +561,23 @@ export function sample(p: number, out: Sample) {
   for (let n = 0; n < 2; n++) row(out, NEW[n], Math.max(0, shift - 1 - n), ease((shift - n) / 0.3), rowK);
   out.row[0] = seg(u2, 0.5, 0.55);
   out.row[1] = 0;
-  out.row[2] = seg(u2, 0.84, 0.88);
-  out.row[3] = pulse(u2, 0.7, 0.73, 0.77, 0.8);
+  out.row[2] = seg(u2, 0.91, 0.93);
+  out.row[3] = pulse(u2, 0.7, 0.73, 0.84, 0.87);
   // The queue's slot holds the request until it is confirmed.
-  const queued = pulse(u2, 0.21, 0.24, 0.49, 0.52) + pulse(u2, 0.63, 0.66, 0.85, 0.88);
+  const queued = pulse(u2, 0.21, 0.24, 0.49, 0.52) + pulse(u2, 0.63, 0.66, 0.91, 0.94);
   out.lit[INDEX.pending1] = Math.max(out.lit[INDEX.pending1], queued);
   if (u2 > 0 && u2 < 1) {
     if (u2 < 0.52) signal(out, 0, pulse(u2, 0.16, 0.17, 0.5, 0.51), u2 < 0.24 ? seg(u2, 0.17, 0.22) : P.state + (P.storage - P.state) * (seg(u2, 0.24, 0.38) - seg(u2, 0.4, 0.5)));
-    // The second request stops short of the network, greys, and the row stays unconfirmed; then it is sent again.
-    if (u2 > 0.6 && u2 < 0.75) signal(out, 1, pulse(u2, 0.62, 0.63, 0.72, 0.75), seg(u2, 0.63, 0.65) + (P.network - 0.55 - P.state) * seg(u2, 0.65, 0.7), seg(u2, 0.7, 0.72));
-    if (u2 > 0.77) signal(out, 0, pulse(u2, 0.77, 0.78, 0.85, 0.86), P.state + (P.storage - P.state) * (seg(u2, 0.78, 0.81) - seg(u2, 0.81, 0.85)));
+    // The second request reaches the network as the thread parts there, greys and is held in the gap, and the row
+    // stays unconfirmed for a while; then it is sent again.
+    if (u2 > 0.6 && u2 < 0.87) signal(out, 1, pulse(u2, 0.62, 0.63, 0.84, 0.86), seg(u2, 0.63, 0.65) + (P.network - P.state) * seg(u2, 0.65, 0.7), seg(u2, 0.7, 0.72));
+    if (u2 > 0.85) signal(out, 0, pulse(u2, 0.86, 0.87, 0.92, 0.93), P.state + (P.storage - P.state) * (seg(u2, 0.87, 0.9) - seg(u2, 0.9, 0.92)));
     out.tag[TAG["Shown at once@newCard0"]] = pulse(u2, 0.14, 0.17, 0.3, 0.34);
-    out.tag[TAG["Pending@pending2"]] = pulse(u2, 0.22, 0.25, 0.48, 0.51) + pulse(u2, 0.64, 0.67, 0.84, 0.87);
+    // Not while the save has failed: then nothing is pending, the row is simply not confirmed.
+    out.tag[TAG["Pending@pending2"]] = pulse(u2, 0.22, 0.25, 0.48, 0.51) + pulse(u2, 0.64, 0.66, 0.68, 0.7) + pulse(u2, 0.86, 0.88, 0.9, 0.92);
     out.tag[TAG["Saved@remote3"]] = pulse(u2, 0.36, 0.39, 0.48, 0.52);
     out.tag[TAG["Confirmed@newCard0"]] = pulse(u2, 0.52, 0.55, 0.6, 0.62);
-    out.tag[TAG["Confirmed@newCard1"]] = pulse(u2, 0.86, 0.89, 0.93, 0.96);
+    out.tag[TAG["Confirmed@newCard1"]] = pulse(u2, 0.915, 0.935, 0.96, 0.98);
   }
 
   // ---- "Keep each part ignorant of the rest." ----
@@ -591,7 +598,7 @@ export function sample(p: number, out: Sample) {
     if (u3 > 0.69) signal(out, 0, pulse(u3, 0.69, 0.7, 0.8, 0.81), P.apiOut + (P.answer - P.apiOut) * seg(u3, 0.7, 0.8));
     out.tag[TAG["Intent@stateSocket"]] = pulse(u3, 0.16, 0.19, 0.3, 0.33);
     out.tag[TAG["State@coreSocket"]] = pulse(u3, 0.25, 0.28, 0.36, 0.4);
-    out.tag[TAG["Match@slot"]] = Math.max(out.tag[TAG["Match@slot"]], pulse(u3, 0.36, 0.4, 0.46, 0.5));
+    out.tag[TAG["Match@stage1"]] = Math.max(out.tag[TAG["Match@stage1"]], pulse(u3, 0.36, 0.4, 0.46, 0.5));
     out.tag[TAG["Replaceable@slot"]] = pulse(u3, 0.55, 0.59, 0.82, 0.86);
   }
 
@@ -600,7 +607,8 @@ export function sample(p: number, out: Sample) {
   light(out, PERSIST, 0.8 * pulse(r, 0.3, 0.36, 0.42, 0.48));
   light(out, PIPES, 0.8 * pulse(r, 0.5, 0.55, 0.6, 0.65));
   light(out, SYNC, 0.8 * pulse(r, 0.6, 0.64, 0.7, 0.74));
-  if (r > 0.85 && r < 1) signal(out, 0, pulse(r, 0.86, 0.87, 0.96, 0.97), (PORTS.length - 1) * seg(r, 0.87, 0.96));
+  // The pass runs while the window is still on its way in, framed on the core, so each part it lights is seen.
+  if (r > 0.58 && r < 0.84) signal(out, 0, pulse(r, 0.59, 0.6, 0.81, 0.82), P.state + (PORTS.length - 1 - P.state) * seg(r, 0.6, 0.81));
 
   // A signal lights each part as it passes.
   for (let s = 0; s < SIGNALS; s++) {

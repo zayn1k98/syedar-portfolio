@@ -654,11 +654,22 @@
     width: calc(100vw - var(--margin) * 2 - (100vw - var(--margin) * 2 + var(--gap)) / 12 - 4rem);
   }
 
-  /* The left half: the stage frames the system in the right half. */
-  .track > *,
   .close .heading,
   .closeText {
+    grid-column: 2 / span 6;
+  }
+
+  /* With 3D, the left half: the stage frames the system in the right half (data-3d is on SystemStory's root).
+     Without it (reduced motion, no WebGL) the acts keep the editorial layout above. */
+  [data-3d] .track > *,
+  [data-3d] .close .heading,
+  [data-3d] .closeText {
     grid-column: 2 / span 5;
+  }
+
+  /* The act label's rule stops at the text's half, short of the system. */
+  [data-3d] .label {
+    margin-right: calc(50vw - var(--margin));
   }
 
   .contact {

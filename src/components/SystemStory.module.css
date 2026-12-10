@@ -127,9 +127,14 @@
     padding-bottom: 46svh;
   }
 
-  /* Short, so the heading is still below the band while the system is rebuilt in it. */
+  /* The rebuild needs its room here too; the heading goes under the band for the last of it. */
   .story[data-3d] [data-beat="rebuild"] {
-    min-height: 40svh;
+    min-height: 70svh;
+  }
+
+  /* Keyboard focus is brought into view below the band, not under it. */
+  .story[data-3d] :is(a, button, [tabindex]) {
+    scroll-margin-top: calc(var(--header) + 46svh + var(--s3));
   }
 
   /* And the paragraphs are still below it when the system comes to rest. */

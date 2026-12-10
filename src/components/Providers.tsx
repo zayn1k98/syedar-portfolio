@@ -34,6 +34,16 @@ function unink(el: Element) {
   (el as SVGElement).style.removeProperty("--ink-at");
 }
 
+/** The smooth scroller, when there is one: a jump made with plain scrollTo is undone by its glide. */
+export const smooth: { lenis?: { resize(): void; scrollTo(y: number, o: { immediate: boolean; force: boolean }): void } } = {};
+
+/** Scrolls straight to y, past any glide in progress (measuring the page first: it may have just grown). */
+export function jumpTo(y: number) {
+  if (!smooth.lenis) return scrollTo(0, y);
+  smooth.lenis.resize();
+  smooth.lenis.scrollTo(y, { immediate: true, force: true });
+}
+
 export function Providers({ children }: { children: React.ReactNode }) {
   const reduced = useReduced();
   const pathname = usePathname();
@@ -82,12 +92,12 @@ export function Providers({ children }: { children: React.ReactNode }) {
       // lerp: how much of the remaining distance is covered each frame. Lower glides longer.
       // stopInertiaOnNavigate: a link to another page ends the glide, or it would carry on
       // towards its old target on the new page.
-      if (!cancelled) lenis.current = new Lenis({ autoRaf: true, anchors: true, lerp: 0.085, stopInertiaOnNavigate: true });
+      if (!cancelled) smooth.lenis = lenis.current = new Lenis({ autoRaf: true, anchors: true, lerp: 0.085, stopInertiaOnNavigate: true });
     });
     return () => {
       cancelled = true;
       lenis.current?.destroy();
-      lenis.current = undefined;
+      lenis.current = smooth.lenis = undefined;
     };
   }, [reduced]);
 

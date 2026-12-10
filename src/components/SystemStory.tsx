@@ -3,12 +3,16 @@
 import { Component, useEffect, useLayoutEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { useInView } from "motion/react";
-import { useCan3D } from "@/lib/hooks";
+import { useCan3D, useMedia } from "@/lib/hooks";
 import { activeBeat, progress, scrollFor, story } from "@/lib/story";
+import { jumpTo } from "@/components/Providers";
 import { Flat } from "@/components/acts/SystemDiagram";
 import styles from "./SystemStory.module.css";
 
 const Story3D = dynamic(() => import("@/components/three/Story3D"), { ssr: false });
+
+/** Where in the story each history entry was left (progress, in its history.state), to come back to it. */
+const KEY = "storyP";
 
 /**
  * Acts IV and V as one scroll-driven system. The text (server-rendered children) is the track; beside it a stage
@@ -20,16 +24,21 @@ export function SystemStory({ children }: { children: React.ReactNode }) {
   const root = useRef<HTMLDivElement>(null);
   const rail = useRef<HTMLDivElement>(null);
   const stage = useRef<HTMLDivElement>(null);
-  const can3D = useCan3D();
+  // Not on a short screen either (a landscape phone would get a band of a few lines).
+  const tall = useMedia("(min-height: 560px)");
+  const can3D = useCan3D() && tall;
   const [warm, setWarm] = useState(false);
   const [ready, setReady] = useState(false);
   // WebGL lost or failed to start: back to the drawings for good.
   const [lost, setLost] = useState(false);
+  // The scene is unmounted when 3D stops applying (a narrower window), so it must draw again before it is live.
+  if (!can3D && ready) setReady(false);
   // The root, not the stage: the stage only exists once warm, and the two are on screen together.
   const active = useInView(root);
   const live = can3D && ready && !lost;
   const anchor = useRef<{ el: Element; top: number }>(undefined);
-  // Set on going live: a place to go back to once the live page is measured (a reload, or a #contact arrival).
+  // A place to go back to once the live page is measured: where this history entry was left (a reload, Back or
+  // Forward), or the contact for a #contact arrival.
   const after = useRef<{ p?: number; hash?: string }>({});
 
   // Going live (or back to 2D) changes the page's height above the reader (bends in, drawings out, beats
@@ -46,14 +55,10 @@ export function SystemStory({ children }: { children: React.ReactNode }) {
     // Arrived at #contact: in 3D that means the contact itself (see place); the rebuild is for those who scroll.
     const target = location.hash === "#contact" ? document.getElementById("contact") : null;
     if (target && Math.abs(target.getBoundingClientRect().top - parseFloat(getComputedStyle(target).scrollMarginTop)) < 4) after.current.hash = "contact";
-    // A reload part way through: the browser put back a scroll position measured on the live page, onto the
-    // shorter page without 3D. Go back to the same point of the story instead.
-    const nav = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
-    const saved = sessionStorage.getItem("story:p");
-    if (nav?.type === "reload" && saved) after.current.p = +saved;
     setReady(true);
   };
   const onLost = () => {
+    if (!root.current) return;
     keepPlace();
     setLost(true);
   };
@@ -61,8 +66,21 @@ export function SystemStory({ children }: { children: React.ReactNode }) {
     const a = anchor.current;
     if (!a) return;
     anchor.current = undefined;
-    scrollTo(0, scrollY + a.el.getBoundingClientRect().top - a.top);
+    jumpTo(scrollY + a.el.getBoundingClientRect().top - a.top);
   }, [live]);
+
+  // Coming back to this entry (a reload, Back, Forward): the browser puts back a scroll position measured on the
+  // live page, onto the shorter page without 3D. Once live, the same point of the story is restored instead, unless
+  // the reader has moved on by then.
+  useEffect(() => {
+    const p = history.state?.[KEY];
+    if (typeof p !== "number") return;
+    after.current.p = p;
+    const moved = () => (after.current.p = undefined);
+    const kinds = ["wheel", "touchstart", "keydown", "pointerdown"];
+    for (const k of kinds) addEventListener(k, moved, { capture: true, passive: true, once: true });
+    return () => kinds.forEach((k) => removeEventListener(k, moved, { capture: true }));
+  }, []);
 
   // Same warm-up as Stage3D: never on scroll approach, and never while the opening is writing the name.
   useEffect(() => {
@@ -89,7 +107,13 @@ export function SystemStory({ children }: { children: React.ReactNode }) {
       const beat = activeBeat();
       if (beat !== shown) el.setAttribute("data-beat-active", (shown = beat));
     };
+    // The point of the story being read, while live, so a change of layout (a resize, a rotation) keeps it.
+    // Only once the beats have been measured live: until then progress maps scroll onto the page without 3D.
+    let reading: number | undefined;
+    let measured = false;
     const place = () => {
+      const live = el.hasAttribute("data-3d");
+      const keep = live && measured ? reading : undefined;
       const top = el.getBoundingClientRect().top + scrollY;
       const tracks = el.querySelectorAll<HTMLElement>("[data-track]");
       const first = tracks[0].getBoundingClientRect();
@@ -108,7 +132,7 @@ export function SystemStory({ children }: { children: React.ReactNode }) {
         // A held text is the beat's first visible child, so it sticks once the beat's top reaches its sticky top.
         const at = Math.max(knots[knots.length - 2] ?? -Infinity, box.top + scrollY - (style?.position === "sticky" ? parseFloat(style.top) : read * innerHeight));
         knots.push(at, i);
-        if (hold && style?.position === "sticky") knots.push(Math.max(at + 1, box.bottom + scrollY - hold.offsetHeight - parseFloat(style.top)), i + 0.9);
+        if (hold && style?.position === "sticky") knots.push(Math.max(at + 1, box.bottom + scrollY - hold.offsetHeight - parseFloat(style.top)), i + 0.95);
       }
       const end = beats[beats.length - 1].getBoundingClientRect().bottom + scrollY - read * innerHeight;
       knots.push(Math.max(end, knots[knots.length - 2] + 1), beats.length);
@@ -131,26 +155,46 @@ export function SystemStory({ children }: { children: React.ReactNode }) {
       // In 3D the way to the contact is long (the rebuild, the rest), so a jump to #contact lands on the contact.
       const contact = el.querySelector<HTMLElement>("#contact");
       const block = contact?.querySelector("dl")?.parentElement;
-      const live = el.hasAttribute("data-3d");
-      if (contact && block && live) contact.style.scrollMarginTop = `${Math.round(0.22 * innerHeight - (block.getBoundingClientRect().top - contact.getBoundingClientRect().top))}px`;
+      const margin = contact && block ? Math.round(0.22 * innerHeight - (block.getBoundingClientRect().top - contact.getBoundingClientRect().top)) : 0;
+      if (contact && live) contact.style.scrollMarginTop = `${margin}px`;
       else contact?.style.removeProperty("scroll-margin-top");
-      if (live && after.current.p !== undefined) scrollTo(0, Math.round(scrollFor(after.current.p)));
-      if (live && after.current.hash) contact?.scrollIntoView();
+      let to = keep !== undefined ? scrollFor(keep) : undefined;
+      if (live && after.current.p !== undefined) to = scrollFor(after.current.p);
+      if (live && after.current.hash && contact) to = contact.getBoundingClientRect().top + scrollY - margin;
       if (live) after.current = {};
+      if (to !== undefined && Math.abs(to - scrollY) > 1) jumpTo(Math.round(to));
+      story.y = scrollY;
+      measured = live;
+      reading = live ? progress() : undefined;
       mark();
       story.invalidate();
     };
     const onScroll = () => {
       story.y = scrollY;
+      if (measured) reading = progress();
       mark();
-      story.invalidate();
+      clearTimeout(saving);
+      saving = setTimeout(save, 200);
+      // Nothing to draw while the stage is off screen.
+      if (scrollY + innerHeight > story.railTop && scrollY < story.railBottom) story.invalidate();
     };
+    // This entry's place in the story, kept in its history state: after a pause in scrolling, and before a link
+    // (clicks are seen before the router's) or the page is left.
+    let saving: ReturnType<typeof setTimeout> | undefined;
+    let saved: number | undefined;
     const save = () => {
+      clearTimeout(saving);
       const p = progress();
-      if (el.hasAttribute("data-3d") && p > -1 && p < story.names.length) sessionStorage.setItem("story:p", String(p));
-      else sessionStorage.removeItem("story:p");
+      const keep = el.hasAttribute("data-3d") && p > -1 && p < story.names.length ? p : undefined;
+      if (keep === saved) return;
+      saved = keep;
+      const state = { ...history.state };
+      if (keep === undefined) delete state[KEY];
+      else state[KEY] = keep;
+      history.replaceState(state, "");
     };
     addEventListener("pagehide", save);
+    addEventListener("click", save, true);
     place();
     const ro = new ResizeObserver(place);
     ro.observe(document.body);
@@ -161,6 +205,8 @@ export function SystemStory({ children }: { children: React.ReactNode }) {
       removeEventListener("resize", place);
       removeEventListener("scroll", onScroll);
       removeEventListener("pagehide", save);
+      removeEventListener("click", save, true);
+      clearTimeout(saving);
     };
   }, [warm]);
 

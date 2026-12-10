@@ -372,7 +372,9 @@ function Scene({ active, onReady }: SceneProps) {
     const inFrac = Math.max(Math.min(1, Math.max(0, pen / inY)), Math.min(1, (p + 1) * 4));
     let end = Math.max(inFrac, out.enter) * IN * step;
     if (end >= IN * step) end = (IN + out.reach) * step;
-    if (out.reach >= PORTS.length - 1 && p >= story.names.length - 1) end = (LAST + 2 * Math.min(1, Math.max(0, (pen - lastY) / (size.height - lastY)))) * step;
+    // Below a tablet's band the pen is off the stage, so there the way out is drawn over the last beat instead.
+    const exit = pen < size.height ? (pen - lastY) / (size.height - lastY) : (p - story.names.length + 1) / 0.8;
+    if (out.reach >= PORTS.length - 1 && p >= story.names.length - 1) end = (LAST + 2 * Math.min(1, Math.max(0, exit))) * step;
     // Two runs, the device's side and the server's, meeting at the network: there they can part (each pulling back
     // from the crossing), and the far one steps back with the server. In the essays the start is drawn in to the
     // title bar.
@@ -461,7 +463,8 @@ export default function Story3D({ onLost, ...props }: SceneProps & { onLost: () 
         frameloop={props.active ? "demand" : "never"}
         gl={{ antialias: true, alpha: true, powerPreference: "low-power" }}
         // A lost context is not waited for: the page goes back to its drawings (see SystemStory).
-        onCreated={({ gl }) => gl.domElement.addEventListener("webglcontextlost", onLost, { once: true })}
+        // (R3F also loses the context itself, after the scene is unmounted: by then the canvas is out of the page.)
+        onCreated={({ gl }) => gl.domElement.addEventListener("webglcontextlost", () => gl.domElement.isConnected && onLost())}
       >
         <Scene {...props} />
       </Canvas>

@@ -9,7 +9,7 @@ export const story = {
   vh: 1,
   /**
    * Where progress passes each knot, as pairs (scrollY, progress), increasing. A beat starts as its top reaches the
-   * reading line; one whose text is held ([data-hold], sticky) starts as its text sticks and runs to 0.9 as it is
+   * reading line; one whose text is held ([data-hold], sticky) starts as its text sticks and runs to 0.95 as it is
    * let go, so its motion plays while the text holds still. The last knot is the end of the last beat.
    */
   knots: [] as number[],
@@ -42,9 +42,13 @@ export function progress() {
   return span > 0 ? Math.max(-1, (y - pin) / span - 1) : 0;
 }
 
-/** The scroll position at which progress is p (0 <= p <= the number of beats): progress's inverse. */
+/** The scroll position at which progress is p (-1 to the number of beats): progress's inverse. */
 export function scrollFor(p: number) {
   const k = story.knots;
+  if (p < 0 && k.length) {
+    const pin = story.railTop - story.stickyTop;
+    return pin + (Math.max(-1, p) + 1) * (k[0] - pin);
+  }
   for (let i = 0; i + 3 < k.length; i += 2) if (p <= k[i + 3]) return k[i] + ((k[i + 2] - k[i]) * (Math.max(p, k[i + 1]) - k[i + 1])) / (k[i + 3] - k[i + 1] || 1);
   return k[k.length - 2] ?? 0;
 }
