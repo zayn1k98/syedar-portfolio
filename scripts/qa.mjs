@@ -63,7 +63,8 @@ for (const route of ROUTES) {
         h1: document.querySelectorAll("h1").length,
         theme: document.documentElement.dataset.theme,
         // Drawings arrive at the line's pen tip; every one must have been reached by the end of the page.
-        undrawn: document.querySelectorAll("[data-reveal]:not([data-in])").length,
+        // Lines collapsed or hidden while 3D is live (no height) are not drawn on purpose.
+        undrawn: [...document.querySelectorAll("[data-reveal]:not([data-in])")].filter((e) => e.getBoundingClientRect().height > 0).length,
       }));
       const ok = page.status === 200 && info.overflow <= 0 && info.h1 === 1 && info.theme === theme && info.undrawn === 0 && !page.problems.length;
       check(`${route} @${width} ${theme}`, ok, ok ? "" : JSON.stringify({ status: page.status, ...info, problems: page.problems }));
@@ -467,32 +468,134 @@ for (const route of ROUTES) {
   check("header fits from 640 to 768px (theme button inside the page margin)", ok, seen.join(" "));
 }
 
-// 5e. Act IV: the travelling dots ride their paths (not parked at the drawing's corner), choosing a layer
-// lights it up, and with reduced motion the dots are gone.
+// 5e. Acts IV and V as one scroll-driven system. With 3D live (desktop, WebGL): one canvas in the story, the beats
+// come in order, the state is a function of scroll alone (slow wheel, jump and reload agree), and text held on
+// screen over the canvas can be clicked. Without it (phone, reduced motion): the 2D drawings, no canvas, one line.
 {
-  const dots = (page) =>
+  const STORY = "[data-3d]:has([data-beat])";
+  const settle = async (page) => {
+    let last = -1;
+    for (let i = 0; i < 40; i++) {
+      const y = await page.evaluate(() => scrollY);
+      if (y === last) break;
+      last = y;
+      await page.waitForTimeout(150);
+    }
+  };
+  const beatAt = async (page) => ({ y: await page.evaluate(() => Math.round(scrollY)), beat: await page.evaluate(() => document.querySelector("[data-beat-active]")?.dataset.beatActive ?? "") });
+  const jump = async (page, y) => {
+    await page.evaluate((y) => scrollTo(0, y), y);
+    await settle(page);
+    return beatAt(page);
+  };
+  const live = async (page) => {
+    await page.waitForTimeout(1500);
+    return page.waitForSelector(STORY, { timeout: 20000 }).then(() => page.waitForTimeout(600), () => null);
+  };
+  const flat = (page) =>
     page.evaluate(() => {
-      const all = [...document.querySelectorAll("#depth svg circle")].filter((c) => getComputedStyle(c).offsetPath !== "none" && c.getClientRects().length);
-      const parked = all.filter((c) => {
-        const r = c.getBoundingClientRect();
-        const o = c.ownerSVGElement.getBoundingClientRect();
-        return Math.hypot(r.x + r.width / 2 - o.x, r.y + r.height / 2 - o.y) < 12;
-      });
-      return { dots: all.length, parked: parked.length };
+      const thread = [...document.querySelectorAll("#depth svg[data-thread], #contact svg[data-thread]")].filter((s) => !s.closest("[data-bend]"));
+      return {
+        canvas: document.querySelectorAll("#depth canvas, #contact canvas").length,
+        live: Boolean(document.querySelector("[data-3d]:has([data-beat])")),
+        drawings: [...document.querySelectorAll("[data-flat]")].filter((e) => e.getBoundingClientRect().height > 0).length,
+        total: document.querySelectorAll("[data-flat]").length,
+        // The gutter line is one piece: every chapter line in the story is drawn, none collapsed.
+        broken: thread.filter((s) => s.getBoundingClientRect().height === 0 || getComputedStyle(s).visibility !== "visible").length,
+        lines: thread.length,
+      };
     });
-  const page = await open("/", { width: 390 });
-  await page.locator("#depth figure").first().scrollIntoViewIfNeeded();
-  await page.waitForTimeout(900);
-  const moving = await dots(page);
-  const lit = () => page.evaluate(() => document.querySelectorAll("#depth svg circle[data-on]").length);
-  const first = await lit();
-  await page.locator("#depth button[aria-pressed]").nth(3).click();
-  const fourth = await lit();
-  await page.context().close();
-  const calm = await open("/", { width: 390, reduced: true });
-  const still = await dots(calm);
-  await calm.context().close();
-  check("Act IV: dots travel their paths, a chosen layer lights up, no dots with reduced motion", moving.dots >= 8 && moving.parked === 0 && first === 4 && fourth === 7 && still.dots === 0, JSON.stringify({ moving, first, fourth, still }));
+  const desk = await open("/");
+  const webgl = await desk.evaluate(() => Boolean(document.createElement("canvas").getContext("webgl2")));
+  if (!webgl) check("Acts IV and V: the system in 3D", true, "no WebGL in this browser: 2D fallback shown");
+  else {
+    await live(desk);
+    const root = await desk.evaluate(() => {
+      const s = document.querySelector("[data-3d]:has([data-beat])");
+      return { live: Boolean(s), canvas: s?.querySelectorAll("canvas").length, names: [...document.querySelectorAll("[data-beat]")].map((e) => e.dataset.beat), flat: [...document.querySelectorAll("[data-flat]")].filter((e) => e.getBoundingClientRect().height > 0).length };
+    });
+    check("Acts IV and V: 3D is live, one canvas in the story, the 2D drawings step aside", root.live && root.canvas === 1 && root.flat === 0 && root.names.length > 8, JSON.stringify(root));
+
+    // Slow wheel through the whole story, noting the beat at every step.
+    const range = await desk.evaluate(() => {
+      const s = document.querySelector("[data-3d]:has([data-beat])").getBoundingClientRect();
+      return { from: Math.round(s.top + scrollY - innerHeight), to: Math.round(s.bottom + scrollY) };
+    });
+    await jump(desk, range.from);
+    const seen = [];
+    const samples = [];
+    const every = Math.floor((range.to - range.from - 900) / 50 / 9);
+    for (let i = 0, step = 0; (await desk.evaluate(() => scrollY + innerHeight)) < range.to - 4 && i < 600; i++) {
+      await desk.mouse.wheel(0, 60);
+      await desk.waitForTimeout(25);
+      const b = (await beatAt(desk)).beat;
+      if (b !== seen.at(-1)) seen.push(b);
+      if (++step % every === 0) {
+        await settle(desk);
+        samples.push(await beatAt(desk));
+      }
+    }
+    check("beats come in order as the page is scrolled", JSON.stringify(seen.filter(Boolean)) === JSON.stringify(root.names), JSON.stringify({ seen, names: root.names }));
+
+    // The same places reached by a jump, and by a reload, give the same beat.
+    const jumped = await open("/");
+    await live(jumped);
+    const diff = [];
+    for (const s of samples) {
+      const j = await jump(jumped, s.y);
+      if (j.y !== s.y || j.beat !== s.beat) diff.push(`${s.y}: wheel ${s.beat}, jump ${j.beat}@${j.y}`);
+    }
+    check(`state is a function of scroll: wheel and jump agree at ${samples.length} places`, samples.length >= 8 && !diff.length, diff.join("; "));
+    const reloads = [];
+    for (const s of [samples[1], samples[Math.floor(samples.length / 2)], samples.at(-2)]) {
+      await jumped.evaluate((y) => scrollTo(0, y), s.y);
+      await settle(jumped);
+      await jumped.waitForTimeout(300);
+      await jumped.reload();
+      await live(jumped);
+      await settle(jumped);
+      const r = await beatAt(jumped);
+      if (r.beat !== s.beat) reloads.push(`${s.y}: ${s.beat}, after reload ${r.beat}@${r.y}`);
+    }
+    check("state is a function of scroll: a reload puts the story back at the same beat", !reloads.length, reloads.join("; "));
+    await jumped.context().close();
+
+    // Text held over the canvas takes clicks: each essay's "From" link, with its text held on screen.
+    const hits = await desk.evaluate(() => {
+      const sticky = parseFloat(getComputedStyle(document.querySelector("[data-beat^=essay] > [data-hold]")).top);
+      return [...document.querySelectorAll("[data-beat^=essay]")].map((e) => ({ name: e.dataset.beat, y: Math.round(e.getBoundingClientRect().top + scrollY - sticky + 40) }));
+    });
+    const missed = [];
+    for (const h of hits) {
+      await jump(desk, h.y);
+      const r = await desk.evaluate((name) => {
+        const a = document.querySelector(`[data-beat="${name}"] a[href^="/work/"]`);
+        const box = a.getClientRects()[0];
+        const top = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+        return { onScreen: box.top > 0 && box.bottom < innerHeight, hit: top === a || a.contains(top) };
+      }, h.name);
+      if (!r.onScreen || !r.hit) missed.push(`${h.name} ${JSON.stringify(r)}`);
+    }
+    check("essay From links are clickable over the canvas while their text is held", hits.length === 3 && !missed.length, missed.join("; "));
+
+    // The Contact link lands with the contact block on screen.
+    await jump(desk, 0);
+    await desk.click('header a[href="/#contact"], header a[href="#contact"]');
+    await desk.waitForTimeout(2500);
+    await settle(desk);
+    const dl = await desk.evaluate(() => { const r = document.querySelector("#contact dl").getBoundingClientRect(); return { top: Math.round(r.top), bottom: Math.round(r.bottom), vh: innerHeight }; });
+    check("Contact in the menu lands with the contact block on screen", dl.top >= 64 && dl.bottom <= dl.vh, JSON.stringify(dl));
+  }
+  await desk.context().close();
+
+  for (const [label, opts] of [["phone", { width: 390 }], ["reduced motion", { reduced: true }]]) {
+    const page = await open("/", opts);
+    await page.waitForTimeout(2500);
+    await scrollThrough(page);
+    const f = await flat(page);
+    check(`Acts IV and V without 3D (${label}): the drawings, no canvas, the gutter line in one piece`, f.canvas === 0 && !f.live && f.total >= 4 && f.drawings === f.total && f.broken === 0 && f.lines > 0, JSON.stringify(f));
+    await page.context().close();
+  }
 }
 
 // 5c. The last line: hidden until it is in view, then written by the pen, and the drawing is of the text under it.
@@ -543,8 +646,9 @@ for (const [path, width] of [["/", 390], [`/work/${CASES[0]}`, 1440]]) {
   await desk.click('header a[href="/#contact"]');
   await desk.waitForURL("**/#contact");
   await desk.waitForTimeout(2500);
-  const contactTop = await desk.evaluate(() => Math.round(document.querySelector("#contact").getBoundingClientRect().top));
-  check("contact is one action away from a case study", contactTop < 400 && contactTop > -400, `top ${contactTop}`);
+  // With 3D the way to the contact is long (the rebuild), so the jump lands on the contact block, not the section's top.
+  const contact = await desk.evaluate(() => { const r = document.querySelector("#contact dl").getBoundingClientRect(); return { top: Math.round(r.top), bottom: Math.round(r.bottom), vh: innerHeight }; });
+  check("contact is one action away from a case study", contact.top >= 64 && contact.bottom <= contact.vh, JSON.stringify(contact));
   await desk.context().close();
   const phone = await open("/", { width: 390 });
   await scrollThrough(phone);
