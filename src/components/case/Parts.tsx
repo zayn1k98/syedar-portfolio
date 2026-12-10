@@ -112,7 +112,7 @@ export function Related({ slug }: { slug: string }) {
           Back to all work
         </Link>
         <Link href="/#contact" className="link">
-          Get in touch
+          Let&apos;s talk
         </Link>
       </p>
     </nav>
