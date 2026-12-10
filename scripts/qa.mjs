@@ -223,6 +223,22 @@ for (const route of ROUTES) {
     check(`chapter index @${width}x${height}: named links, 44px targets, inside the margin and clear of the text, current follows each link`, ok, JSON.stringify({ named, ...m, tracked, problems: page.problems }));
     await page.context().close();
   }
+  // Tablets: marks only at rest, inside the margin, 44px tall, and a mark still takes the reader to its act.
+  for (const width of [640, 820]) {
+    const page = await open("/", { width, height: 1000 });
+    const rest = () =>
+      page.evaluate(() => {
+        const links = [...document.querySelectorAll('nav[aria-label="Chapters"] a')];
+        return { edge: Math.round(innerWidth - parseFloat(getComputedStyle(document.querySelector(".wrap")).paddingRight)), left: Math.round(Math.min(...links.map((a) => a.getBoundingClientRect().left))), heights: links.map((a) => Math.round(a.getBoundingClientRect().height)) };
+      });
+    const m = await rest();
+    await page.getByRole("link", { name: "Act III, The Work", exact: true }).click();
+    await page.waitForTimeout(2500);
+    await page.evaluate(() => document.activeElement.blur());
+    const after = { ...(await rest()), current: await page.evaluate(() => document.querySelector('nav[aria-label="Chapters"] a[aria-current]')?.getAttribute("aria-label")) };
+    check(`chapter index @${width}: marks inside the margin, 44px targets, a mark moves the page and the current act`, m.left >= m.edge && after.left >= after.edge && m.heights.every((h) => h >= 44) && after.current === "Act III, The Work", JSON.stringify({ m, after }));
+    await page.context().close();
+  }
 }
 
 // 5d. The written-name opening: plays on a full load of the home page, lands on the header's signature,

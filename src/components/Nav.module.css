@@ -258,6 +258,11 @@
 /* Tablets: the margin only holds the marks (the current one in the accent) until the index is tabbed
    into. Names and numerals are taken out, not hidden, so they cannot catch a tap over the content. */
 @media (max-width: 1023px) {
+  /* Room for the focus ring (4px out) inside the window. */
+  .chapters {
+    right: 6px;
+  }
+
   .chapters a {
     min-width: 24px;
   }
