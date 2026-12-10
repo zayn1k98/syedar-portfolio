@@ -3,7 +3,7 @@
 import { createContext, useContext, useRef } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { acts, navOrder, numeral, site, type ActId } from "@/content/site";
+import { acts, numeral, site, type ActId } from "@/content/site";
 import { caseStudies } from "@/content/case-studies";
 import { motionTokens } from "@/design/tokens";
 import { useActiveAct } from "@/lib/hooks";
@@ -75,17 +75,21 @@ function ActLink({
   className,
   children,
   plain,
+  label,
 }: {
   id: ActId;
   className?: string;
   children: React.ReactNode;
   /** Not a chapter marker (the name, the contact shortcut): never shown as "current". */
   plain?: boolean;
+  /** The accessible name, where the visible text is a short form of it. */
+  label?: string;
 }) {
   const { onHome, active, close } = useContext(NavContext);
   const props = {
     className,
     "aria-current": !plain && active === id ? ("location" as const) : undefined,
+    "aria-label": label,
     onClick: close,
     children,
   };
@@ -107,17 +111,10 @@ export function Nav() {
         <ActLink id="story" className={styles.logo} plain>
           {site.name}
         </ActLink>
-        <nav aria-label="Primary" className={styles.primary}>
-          <ul>
-            {navOrder.map((id, i) => (
-              <li key={id} style={{ "--i": i } as React.CSSProperties}>
-                <ActLink id={id} className="link">
-                  {acts.find((a) => a.id === id)!.nav}
-                </ActLink>
-              </li>
-            ))}
-          </ul>
-        </nav>
+        {/* The only link beside the name: the chapters are the index's (desktop) or the sheet's (phones). */}
+        <ActLink id="contact" className={`link ${styles.reach}`} plain>
+          Get in touch
+        </ActLink>
         <ThemeSwitch />
       </header>
 
@@ -126,9 +123,12 @@ export function Nav() {
           <ol>
             {acts.map((a) => (
               <li key={a.id}>
-                <ActLink id={a.id}>
+                <ActLink id={a.id} label={`Act ${numeral(a.id)}, ${a.title}`}>
                   <span className={styles.chapterLabel}>{a.short}</span>
-                  <span className={styles.mark} aria-hidden />
+                  <span className={styles.chapterNum}>
+                    <span className={styles.numeral}>{numeral(a.id)}</span>
+                    <span className={styles.mark} />
+                  </span>
                 </ActLink>
               </li>
             ))}
@@ -149,7 +149,7 @@ export function Nav() {
           <span className={styles.caret} aria-hidden />
         </button>
         <ActLink id="contact" className={styles.barContact} plain>
-          Contact
+          Get in touch
         </ActLink>
       </div>
 

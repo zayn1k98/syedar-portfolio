@@ -155,7 +155,8 @@ for (const route of ROUTES) {
   await page.context().close();
 }
 
-// 5b. The opening: the name is shown once (the signature), and the chapter marks are named.
+// 5b. The opening: the name is shown once (the signature), the header is the signature, "Get in touch" and the
+// theme switch and nothing else, and the chapter index names every act.
 {
   const page = await open("/");
   const info = await page.evaluate(() => {
@@ -167,11 +168,61 @@ for (const route of ROUTES) {
       names,
       h1: document.querySelector("h1").textContent,
       marks: [...document.querySelectorAll('nav[aria-label="Chapters"] a')].map((a) => a.textContent.trim()).join(","),
-      current: document.querySelector('nav[aria-label="Chapters"] a[aria-current]')?.textContent.trim(),
+      current: document.querySelector('nav[aria-label="Chapters"] a[aria-current]')?.getAttribute("aria-label"),
+      header: [...document.querySelectorAll("header a, header button")].map((e) => `${e.tagName}:${e.getAttribute("href") ?? ""}:${e.textContent.trim()}`),
+      navs: document.querySelectorAll("header nav").length,
     };
   });
-  check("opening: name shown once, chapters named", info.names === 1 && info.h1.includes("Syed Abdur Rahman") && info.marks === "Story,Person,Work,Beneath,Next" && info.current === "Story", JSON.stringify(info));
+  const header = info.header.join("|");
+  check(
+    "opening: name shown once; header is the signature, Get in touch and the theme switch only; chapters named",
+    info.names === 1 && info.h1.includes("Syed Abdur Rahman") && info.marks === "StoryI,PersonII,WorkIII,BeneathIV,NextV" && info.current === "Act I, The Opening" && info.navs === 0 && header === "A:#story:Syed Abdur Rahman|A:#contact:Get in touch|BUTTON::Switch to dark themeSwitch to light theme",
+    JSON.stringify(info),
+  );
   await page.context().close();
+}
+
+// 5b'. The chapter index: one link per act with a full accessible name, 44px-tall targets, inside the page
+// margin and clear of the text at laptop widths (all names shown, as while it is in use), and the current act
+// follows the reader: after following each link, that act is the one marked.
+{
+  const NAMES = ["Act I, The Opening", "Act II, The Person", "Act III, The Work", "Act IV, Beneath the Surface", "Act V, The Next Thing"];
+  for (const [width, height] of [[1024, 768], [1280, 800], [1366, 650], [1440, 900]]) {
+    const page = await open("/", { width, height });
+    const index = page.getByRole("navigation", { name: "Chapters" });
+    const named = [];
+    for (const name of NAMES) named.push(await index.getByRole("link", { name, exact: true }).count());
+    // Tabbed into, every name shows (hover does the same, but only where the pointer can hover).
+    await index.getByRole("link", { name: NAMES[0], exact: true }).focus();
+    await page.waitForTimeout(400);
+    const m = await page.evaluate(() => {
+      const links = [...document.querySelectorAll('nav[aria-label="Chapters"] a')];
+      const left = Math.min(...links.flatMap((a) => [a, ...a.querySelectorAll("span")]).map((e) => e.getBoundingClientRect().left));
+      const shown = links.every((a) => +getComputedStyle(a.querySelector("span")).opacity === 1);
+      // The rightmost text in the page, anywhere down it (the index is fixed, so all of it passes beneath).
+      let text = 0;
+      const tw = document.createTreeWalker(document.querySelector("main"), NodeFilter.SHOW_TEXT);
+      for (let n; (n = tw.nextNode()); ) {
+        if (!n.textContent.trim() || n.parentElement.closest(".sr-only, [aria-hidden=true]")) continue;
+        const r = document.createRange();
+        r.selectNodeContents(n);
+        for (const q of r.getClientRects()) if (q.width) text = Math.max(text, q.right);
+      }
+      const margin = parseFloat(getComputedStyle(document.querySelector(".wrap")).paddingRight);
+      return { edge: Math.round(innerWidth - margin), left: Math.round(left), text: Math.round(text), shown, heights: links.map((a) => Math.round(a.getBoundingClientRect().height)) };
+    });
+    const tracked = [];
+    await page.mouse.move(width / 2, height / 2);
+    for (const [i, name] of NAMES.entries()) {
+      await index.getByRole("link", { name, exact: true }).click();
+      await page.waitForTimeout(2500);
+      const current = await page.evaluate(() => document.querySelector('nav[aria-label="Chapters"] a[aria-current="location"]')?.getAttribute("aria-label"));
+      if (current !== NAMES[i]) tracked.push(`${NAMES[i]} -> ${current}`);
+    }
+    const ok = named.every((n) => n === 1) && m.shown && m.heights.every((h) => h >= 44) && m.left >= m.edge && m.left >= m.text && !tracked.length && !page.problems.length;
+    check(`chapter index @${width}x${height}: named links, 44px targets, inside the margin and clear of the text, current follows each link`, ok, JSON.stringify({ named, ...m, tracked, problems: page.problems }));
+    await page.context().close();
+  }
 }
 
 // 5d. The written-name opening: plays on a full load of the home page, lands on the header's signature,
@@ -205,7 +256,7 @@ for (const route of ROUTES) {
     };
     document.querySelectorAll("#story h1 > [aria-hidden] > span > span").forEach((el, i) => add(`line ${i + 1}`, el, el.parentElement.getBoundingClientRect()));
     add("foot", document.querySelector("#story h1 + div"));
-    document.querySelectorAll("header nav li").forEach((el, i) => add(`link ${i + 1}`, el));
+    add("link", document.querySelector('header a[href$="#contact"]'));
     add("theme", document.querySelector("header button"));
     add("chapters", document.querySelector('nav[aria-label="Chapters"]'));
     add("bar", document.querySelector('button[aria-haspopup="dialog"]').parentElement);
@@ -346,7 +397,7 @@ for (const route of ROUTES) {
               // `glyphs`: how far, in px at the signature's size, the first and last letter of each written word are from the signature's own.
               const landed = { moved, ms: Math.round(performance.now() - t0), leftAt, inked, covered, key: [...words].join(), apart: Math.round(apart), ordered, tipSeen, tipOff: Math.round(tipOff * 10) / 10, tipGone, unmasked, cross, knotHeld, early, under: [...under], dx: last && Math.round(last.left - to.left), dy: last && Math.round(last.top - to.top), dw: last && Math.round(last.width - to.width), glyphs: ink && ink.map((x, i) => Math.round((x - edges[i]) * to.width * 10) / 10) };
               // The opening is over once the line is drawn. Only then may the 3D scenes be set up.
-              const finish = () => done({ ...landed, knotDrawn: knot(), endAt: Math.round(performance.now()), late: Object.entries(window.__parts()).filter(([, r]) => !r).map(([k]) => k), revealing: c.contains("intro-reveal"), canvases: document.querySelectorAll("canvas").length });
+              const finish = () => done({ ...landed, knotDrawn: knot(), endAt: Math.round(performance.now()), late: Object.entries(window.__parts()).filter(([, r]) => !r).map(([k]) => k), parts: Object.keys(window.__parts()), revealing: c.contains("intro-reveal"), canvases: document.querySelectorAll("canvas").length });
               addEventListener("intro:end", finish, { once: true });
               return setTimeout(finish, 3000);
             }
@@ -368,7 +419,7 @@ for (const route of ROUTES) {
     // line drawn in by its dash would appear in several places at once. Curves are dashed as one run.
     const straights = await page.evaluate(() => Math.max(...[...document.querySelectorAll("#story path.thread, [data-intro] path")].map((p) => (p.getAttribute("d")?.match(/L/g) ?? []).length)));
     const joined = land.cross && land.cross.from <= 1.5 && land.cross.to <= 1.5 && land.cross.lean <= 0.5 && land.cross.falls && land.cross.top >= 8 && land.cross.seen && land.cross.gone;
-    const ok = land.inked === 1 && land.covered === 1 && land.key === "Figuring" && land.early?.length === 0 && land.under.length === 0 && land.apart >= 20 && land.late?.length === 0 && land.revealing === false && straights < 120 && land.ordered && land.tipSeen > 5 && land.tipOff <= 1 && land.tipGone && land.unmasked && joined && land.leftAt > 3300 && land.knotHeld === 1 && land.knotDrawn < 0.02 && land.glyphs?.length === 6 && land.glyphs.every((v) => Math.abs(v) <= 1) && start.on && start.cover && start.logo === "hidden" && land.moved && Math.abs(land.dx) <= 3 && Math.abs(land.dy) <= 3 && Math.abs(land.dw) <= 4 && !end.on && !end.cover && end.logo === "visible" && names === 1 && before3D === 0 && after3D && !page.problems.length;
+    const ok = land.inked === 1 && land.covered === 1 && land.key === "Figuring" && land.early?.length === 0 && land.under.length === 0 && land.apart >= 20 && land.late?.length === 0 && (width < 640 || ["link", "theme", "chapters"].every((k) => land.parts?.includes(k))) && land.revealing === false && straights < 120 && land.ordered && land.tipSeen > 5 && land.tipOff <= 1 && land.tipGone && land.unmasked && joined && land.leftAt > 3300 && land.knotHeld === 1 && land.knotDrawn < 0.02 && land.glyphs?.length === 6 && land.glyphs.every((v) => Math.abs(v) <= 1) && start.on && start.cover && start.logo === "hidden" && land.moved && Math.abs(land.dx) <= 3 && Math.abs(land.dy) <= 3 && Math.abs(land.dw) <= 4 && !end.on && !end.cover && end.logo === "visible" && names === 1 && before3D === 0 && after3D && !page.problems.length;
     check(`opening @${width} ${theme}: the pen writes the name piece by piece, in order, its tip on the end of the line, and is gone when the name is whole and its mask is off; then a thread crosses from the end of the last letter into the first point of the line in Act I (straight down, on screen), which waits for it and is then drawn; no part of that line is drawn within 20px of the name's letters; the cover is opaque until then, and the page arrives after it, never where the name still is, with the key word never scrambled; the name lands letter on letter on the signature and leaves one name; 3D is set up only afterwards`, ok, JSON.stringify({ start, land, end, straights, names, before3D, after3D, problems: page.problems }));
     await page.context().close();
   }
@@ -454,7 +505,7 @@ for (const route of ROUTES) {
   }
 }
 
-// 5c. The header fits where it is tightest: the signature beside the full menu.
+// 5c. The header fits where it is tightest: the signature beside "Get in touch" and the switch.
 {
   let ok = true;
   const seen = [];
@@ -636,15 +687,15 @@ for (const [path, width] of [["/", 390], [`/work/${CASES[0]}`, 1440]]) {
   check("3D scene mounts on desktop", webgl ? canvases >= 1 : true, webgl ? `${canvases} canvas` : "no WebGL in this browser: 2D fallback shown");
   const lenis = await desk.evaluate(() => document.documentElement.classList.contains("lenis"));
   check("smooth scrolling active on desktop", lenis);
-  await desk.click('header a[href="#work"]');
+  await desk.click('nav[aria-label="Chapters"] a[href="#work"]');
   await desk.waitForTimeout(2500);
   const top = await desk.evaluate(() => Math.round(document.querySelector("#work").getBoundingClientRect().top));
-  const current = await desk.evaluate(() => document.querySelector("header a[aria-current]")?.textContent);
-  check("header link scrolls to its chapter and marks it current", Math.abs(top - 64) < 40 && current === "Work", `top ${top}, current ${current}`);
+  const current = await desk.evaluate(() => document.querySelector('nav[aria-label="Chapters"] a[aria-current]')?.getAttribute("aria-label"));
+  check("chapter link scrolls to its chapter and marks it current", Math.abs(top - 64) < 40 && current === "Act III, The Work", `top ${top}, current ${current}`);
   await desk.click('#work a[href^="/work/"]');
   await desk.waitForURL("**/work/**");
   await desk.waitForTimeout(900);
-  await desk.click('header a[href="/#contact"]');
+  await desk.click('header a:has-text("Get in touch")');
   await desk.waitForURL("**/#contact");
   await desk.waitForTimeout(2500);
   // With 3D the way to the contact is long (the rebuild), so the jump lands on the contact block, not the section's top.
@@ -679,15 +730,27 @@ for (const [path, width] of [["/", 390], [`/work/${CASES[0]}`, 1440]]) {
   await page.context().close();
 }
 
-// 9. Mobile navigation: sheet opens, targets are large, a chapter link closes it and moves the page.
+// 9. Mobile navigation: sheet opens with focus inside, lists the five acts with their numerals, targets are
+// large, Escape closes it and gives focus back, a chapter link closes it and moves the page; "Get in touch" in the bar.
 {
   const page = await open("/", { width: 390 });
+  const bar = await page.evaluate(() => document.querySelector('button[aria-haspopup="dialog"]').parentElement.querySelector("a")?.textContent.trim());
+  // Opened from the keyboard: Safari does not focus a button that is clicked, so there would be nothing to return to.
+  await page.focus('button[aria-haspopup="dialog"]');
+  await page.keyboard.press("Enter");
+  await page.waitForTimeout(600);
+  const opened = await page.evaluate(() => ({ focus: Boolean(document.activeElement.closest("dialog")), label: document.querySelector("dialog").getAttribute("aria-label") }));
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(600);
+  const escaped = await page.evaluate(() => ({ open: document.querySelector("dialog").open, back: document.activeElement.getAttribute("aria-haspopup") }));
   await page.click('button[aria-haspopup="dialog"]');
   await page.waitForTimeout(600);
   const sheet = await page.evaluate(() => {
     const d = document.querySelector("dialog");
-    return { open: d.open, minTarget: Math.min(...[...d.querySelectorAll("a, button")].map((e) => e.getBoundingClientRect().height)) };
+    return { open: d.open, acts: [...d.querySelectorAll("ol a")].map((a) => a.textContent.trim()).join("|"), minTarget: Math.min(...[...d.querySelectorAll("a, button")].map((e) => e.getBoundingClientRect().height)) };
   });
+  const keyboard = bar === "Get in touch" && opened.focus && opened.label === "Chapters" && !escaped.open && escaped.back === "dialog" && sheet.acts === "IThe Opening|IIThe Person|IIIThe Work|IVBeneath the Surface|VThe Next Thing";
+  check("mobile sheet: Get in touch in the bar; the sheet takes focus, lists the five acts numbered, Escape closes it", keyboard, JSON.stringify({ bar, opened, escaped, acts: sheet.acts }));
   await page.click('dialog a[href="#work"]');
   await page.waitForTimeout(900);
   const after = await page.evaluate(() => ({ open: document.querySelector("dialog").open, top: Math.round(document.querySelector("#work").getBoundingClientRect().top) }));

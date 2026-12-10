@@ -34,21 +34,18 @@ export const site = {
 /**
  * The acts, in order. Numerals are derived from position, so adding the career
  * timeline back ("journey", between "depth" and "contact") renumbers the rest.
- * `nav` is the label in the header; acts without one are reached from the chapter index,
- * which shows `short`.
+ * The chapter index (right edge) and the phone's sheet are the section navigation: the index
+ * names each act by `short`, the sheet by `title`, both with the numeral.
  */
 export const acts = [
-  { id: "story", title: "The Opening", nav: "Story", short: "Story" },
-  { id: "about", title: "The Person", nav: "About", short: "Person" },
-  { id: "work", title: "The Work", nav: "Work", short: "Work" },
-  { id: "depth", title: "Beneath the Surface", nav: null, short: "Beneath" },
-  { id: "contact", title: "The Next Thing", nav: "Contact", short: "Next" },
+  { id: "story", title: "The Opening", short: "Story" },
+  { id: "about", title: "The Person", short: "Person" },
+  { id: "work", title: "The Work", short: "Work" },
+  { id: "depth", title: "Beneath the Surface", short: "Beneath" },
+  { id: "contact", title: "The Next Thing", short: "Next" },
 ] as const;
 
 export type ActId = (typeof acts)[number]["id"];
-
-/** Header order, as briefed: Story, Work, About, Contact. */
-export const navOrder: ActId[] = ["story", "work", "about", "contact"];
 
 const NUMERALS = ["I", "II", "III", "IV", "V", "VI", "VII"];
 export const numeral = (id: ActId) => NUMERALS[acts.findIndex((a) => a.id === id)];

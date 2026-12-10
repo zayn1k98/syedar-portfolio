@@ -54,18 +54,23 @@
   }
 }
 
-.primary ul {
-  display: flex;
-  gap: var(--s4);
-}
-
-.primary a {
+/* The one link beside the name, as quiet as the others were: muted text, the underline draws in on hover.
+   A 44px-tall target without moving the text. */
+.reach {
+  --i: 0;
+  position: relative;
   color: var(--muted);
-  padding-block: var(--s1);
 }
 
-.primary a:hover,
-.primary a[aria-current] {
+.reach::before {
+  content: "";
+  position: absolute;
+  inset: 50% 0 auto;
+  height: 44px;
+  translate: 0 -50%;
+}
+
+.reach:hover {
   color: var(--ink);
 }
 
@@ -82,6 +87,7 @@
   text-transform: uppercase;
   color: var(--muted);
   transition: color var(--dur-s) var(--ease-out);
+  --i: 1;
 }
 
 .theme:hover {
@@ -145,10 +151,10 @@
 /* After the opening the rest of the header arrives as the name lands in it, one item after the other, and
    the chapter index with it (timings: Intro.tsx). Only while "intro-reveal" is on <html>: these come and go
    with the breakpoints, and must not arrive again each time they do. */
-:global(html.intro-reveal) .primary li,
+:global(html.intro-reveal) .reach,
 :global(html.intro-reveal) .header .theme,
 :global(html.intro-reveal) .chapters {
-  animation: arrive var(--dur-m) var(--ease-out) calc(var(--intro-nav) + var(--i, 4) * 60ms) both;
+  animation: arrive var(--dur-m) var(--ease-out) calc(var(--intro-nav) + var(--i, 2) * 60ms) both;
 }
 
 @keyframes arrive {
@@ -157,13 +163,14 @@
   }
 }
 
-/* ---------- Chapter index (desktop) ---------- */
+/* ---------- Chapter index ---------- */
 
-/* Each mark carries its name above it, set small enough to stay inside the page margin,
-   so the name of the current chapter can stay on screen without covering the content. */
+/* The section navigation: one mark per act at the right edge. The current act shows its numeral and
+   short name; the others name themselves while the index is pointed at or tabbed into. The name sits
+   over the numeral and mark, set small, so the whole stays inside the page margin. */
 .chapters {
   position: fixed;
-  right: clamp(6px, var(--margin) / 2 - 20px, 28px);
+  right: clamp(4px, var(--margin) / 2 - 20px, 28px);
   top: 50%;
   transform: translateY(-50%);
   z-index: 40;
@@ -173,58 +180,103 @@
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  justify-content: flex-end;
-  gap: 4px;
-  height: 30px;
+  justify-content: center;
+  gap: 5px;
+  height: 44px;
+  font-family: var(--font-mono);
+  font-size: 0.625rem;
+  line-height: 1;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  white-space: nowrap;
   color: var(--muted);
+  transition: color var(--dur-s) var(--ease-out);
+}
+
+.chapterNum {
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .mark {
   width: 14px;
   height: 1.5px;
   background: currentColor;
-  transition:
-    width var(--dur-m) var(--ease-out),
-    background-color var(--dur-s) var(--ease-out);
+  transition: width var(--dur-s) var(--ease-out);
 }
 
-.chapterLabel {
-  font-family: var(--font-mono);
-  font-size: 0.625rem;
-  line-height: 1;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  white-space: nowrap;
+/* Hidden names and numerals keep their space, so nothing shifts when they appear. */
+.chapterLabel,
+.numeral {
   opacity: 0;
-  transform: translateY(3px);
+  transform: translateY(2px);
   transition:
     opacity var(--dur-s) var(--ease-out),
     transform var(--dur-s) var(--ease-out);
 }
 
-@media (min-width: 1280px) {
-  .chapterLabel {
+@media (min-width: 1440px) {
+  .chapters a {
     font-size: 0.6875rem;
     letter-spacing: 0.06em;
   }
 }
 
-/* Every chapter is named when the index is being used; at rest only the current one is. */
-.chapters:hover .chapterLabel,
-.chapters:focus-within .chapterLabel,
-.chapters a[aria-current] .chapterLabel {
+/* The current act: numeral and mark in the accent, its name over them. */
+.chapters a[aria-current] {
+  color: var(--accent);
+}
+
+.chapters a[aria-current] .mark {
+  width: 22px;
+}
+
+.chapters a[aria-current] :is(.chapterLabel, .numeral),
+.chapters:focus-within :is(.chapterLabel, .numeral) {
   opacity: 1;
   transform: none;
 }
 
-.chapters a:hover,
-.chapters a[aria-current] {
+/* Every act is named while the index is in use: tabbed into, or pointed at where pointers hover
+   (after a tap they would all stay open). */
+@media (hover: hover) {
+  .chapters:hover :is(.chapterLabel, .numeral) {
+    opacity: 1;
+    transform: none;
+  }
+
+  .chapters a:not([aria-current]):hover {
+    color: var(--ink);
+  }
+}
+
+.chapters a:not([aria-current]):focus-visible {
   color: var(--ink);
 }
 
-.chapters a[aria-current] .mark {
-  width: 28px;
-  background: var(--accent);
+/* Tablets: the margin only holds the marks (the current one in the accent) until the index is tabbed
+   into. Names and numerals are taken out, not hidden, so they cannot catch a tap over the content. */
+@media (max-width: 1023px) {
+  .chapters a {
+    min-width: 24px;
+  }
+
+  .chapters:not(:focus-within) :is(.chapterLabel, .numeral) {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chapters *,
+  .chapters a {
+    transition-duration: 0s !important;
+  }
+}
+
+:global(.no-motion) .chapters *,
+:global(.no-motion) .chapters a {
+  transition-duration: 0s !important;
 }
 
 /* ---------- Mobile bar and sheet ---------- */
@@ -234,13 +286,7 @@
   display: none;
 }
 
-@media (max-width: 1023px) {
-  .chapters {
-    display: none;
-  }
-}
-
-/* Small tablets and phones on their side: the signature, four links and the switch only just fit. */
+/* Small tablets and phones on their side. */
 @media (min-width: 640px) and (max-width: 767px) {
   .header {
     gap: var(--s2);
@@ -248,10 +294,6 @@
 
   .logo {
     font-size: 1.75rem;
-  }
-
-  .primary ul {
-    gap: var(--s3);
   }
 }
 
@@ -261,7 +303,9 @@
     gap: var(--s1);
   }
 
-  .primary {
+  /* Phones: the bar below carries the contact link and the chapters. */
+  .reach,
+  .chapters {
     display: none;
   }
 
