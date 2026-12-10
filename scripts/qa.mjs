@@ -524,7 +524,8 @@ for (const route of ROUTES) {
     await jump(desk, range.from);
     const seen = [];
     const samples = [];
-    const every = Math.floor((range.to - range.from - 900) / 50 / 9);
+    // Ten intervals, so at least eight samples land before the page ends.
+    const every = Math.floor((range.to - range.from - 900) / 50 / 10);
     for (let i = 0, step = 0; (await desk.evaluate(() => scrollY + innerHeight)) < range.to - 4 && i < 600; i++) {
       await desk.mouse.wheel(0, 60);
       await desk.waitForTimeout(25);
