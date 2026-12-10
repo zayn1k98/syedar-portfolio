@@ -62,9 +62,20 @@
   visibility: hidden;
 }
 
+/* Each beat is given the scroll its motion takes and no more: a layer comes apart in about half a screen. */
 .story[data-3d] [data-beat] {
-  min-height: 70svh;
+  min-height: 56svh;
   align-content: start;
+}
+
+.story[data-3d] [data-beat^="layer-"] {
+  min-height: 44svh;
+}
+
+/* Before the first beat: the system, assembled, pinned beside an empty column while the thread finds its way in.
+   Long enough that the first beat reaches the reading line a quarter screen after the stage pins. */
+.story[data-3d] [data-track="in"] {
+  padding-top: calc(80svh - 128px);
 }
 
 /* Tablets: a band at the top of the screen, on the page's own paper, with the text scrolling under it. The track
@@ -80,7 +91,7 @@
   }
 
   .story[data-3d] [data-track="in"] {
-    padding-top: 46svh;
+    padding-top: calc(105svh - 128px);
   }
 
   .story[data-3d] [data-track="out"] {

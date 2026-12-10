@@ -15,27 +15,33 @@ export const story = {
   railBottom: 0,
   stickyTop: 0,
   stageH: 0,
+  /** The reading line, as a fraction of the screen: what crosses it is what is being read (see SystemStory). */
+  read: 0.55,
   /** Set by the scene: asks for one frame. */
   invalidate: () => {},
 };
 
-/** The reading line: what is this far down the screen is what is being read. */
-const READ = 0.55;
 /** The pen tip of the Unfolding Line (Chapter.tsx draws the 2D line to this height). */
 export const PEN = 0.68;
 
-/** Beat index plus how far through it (0..1): 0 before the first beat, the beat count after the last. */
+/**
+ * Beat index plus how far through it (0..1), and the beat count after the last. Before the first beat it runs from
+ * -1, as the stage pins, to 0, as the first beat reaches the reading line: the system assembled, the thread entering.
+ */
 export function progress() {
-  const { beats } = story;
-  const r = story.y + READ * story.vh;
+  const { beats, railTop, stickyTop } = story;
+  const r = story.y + story.read * story.vh;
   const n = beats.length - 1;
+  if (n < 1) return 0;
   for (let i = n - 1; i >= 0; i--) if (r >= beats[i]) return Math.min(n, i + (r - beats[i]) / (beats[i + 1] - beats[i] || 1));
-  return 0;
+  const pin = railTop - stickyTop;
+  const span = beats[0] - story.read * story.vh - pin;
+  return span > 0 ? Math.max(-1, (story.y - pin) / span - 1) : 0;
 }
 
 /** The beat under the reading line, by its data-beat name ("" above the first). */
 export function activeBeat() {
-  const r = story.y + READ * story.vh;
+  const r = story.y + story.read * story.vh;
   if (!story.beats.length || r < story.beats[0]) return "";
   return story.names[Math.min(story.names.length - 1, Math.floor(progress()))];
 }

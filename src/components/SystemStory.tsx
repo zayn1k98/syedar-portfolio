@@ -87,6 +87,9 @@ export function SystemStory({ children }: { children: React.ReactNode }) {
         railBottom: last.bottom + scrollY,
         stickyTop: stage.current ? parseFloat(getComputedStyle(stage.current).top) || 0 : 0,
         stageH: stage.current?.offsetHeight ?? 0,
+        // Under a tablet's band only the bottom half of the screen is text, so a beat is read low down: it starts
+        // as it rises into view and is still below the band when it ends.
+        read: (stage.current?.offsetHeight ?? innerHeight) < 0.8 * innerHeight ? 0.9 : 0.55,
       });
       mark();
       story.invalidate();

@@ -1,0 +1,10 @@
+/* The layer names in the overview, placed on the parts by the scene each frame. */
+.label {
+  position: absolute;
+  top: 0;
+  left: 0;
+  color: var(--ink);
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+}
