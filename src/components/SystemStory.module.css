@@ -32,6 +32,14 @@
   opacity: 1;
 }
 
+/* Desktop: the scene never shows under the text. Close in on an essay's parts, the rest of the system runs out of
+   frame to the left, and fades before the column. */
+@media (min-width: 1024px) {
+  .scene {
+    mask-image: linear-gradient(to right, transparent 49%, #000 54%);
+  }
+}
+
 /* The still system drawing in the overview beat. */
 .flat {
   max-width: 24rem;
@@ -70,6 +78,11 @@
 
 .story[data-3d] [data-beat^="layer-"] {
   min-height: 44svh;
+}
+
+/* An essay demonstrates its principle in several steps, so it gets about a screen of scroll. */
+.story[data-3d] [data-beat^="essay-"] {
+  min-height: 100svh;
 }
 
 /* Before the first beat: the system, assembled, pinned beside an empty column while the thread finds its way in.
