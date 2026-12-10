@@ -53,14 +53,15 @@
 
 /* With 3D live: the drawings give way to the scene, the line bends to the stage and back, the track's own line
    (and its nib) steps aside, and each beat gets enough scroll to play. Without it, all of this is a plain page. */
-.story[data-3d] [data-flat],
-.story[data-3d] [data-track] > * > svg[data-thread] {
+.story[data-3d] [data-flat] {
   display: none;
 }
 
 /* Collapsed rather than display: none. A line created by display coming back keeps the scroll range it was made
-   with (Chrome drew both bends in full from the top of the page), so these stay in the page at no height. */
-.story:not([data-3d]) [data-bend] > * {
+   with (Chrome drew both bends in full from the top of the page), so these stay in the page at no height: the
+   bends without 3D, and the track's line with it (it comes back if WebGL is lost). */
+.story:not([data-3d]) [data-bend] > *,
+.story[data-3d] [data-track] > * > svg[data-thread] {
   height: 0;
   visibility: hidden;
 }
@@ -80,9 +81,24 @@
   min-height: 44svh;
 }
 
-/* An essay demonstrates its principle in several steps, so it gets about a screen of scroll. */
+/* The overview's note and each essay's text are held in the reading zone while the scene plays beside them (see
+   story.ts): the beat is long, the text sticks, and the scroll in between drives the demonstration. */
+.story[data-3d] [data-beat] > [data-hold] {
+  position: sticky;
+  top: calc(var(--header) + 14svh);
+}
+
+.story[data-3d] [data-beat="overview"] {
+  min-height: 110svh;
+}
+
 .story[data-3d] [data-beat^="essay-"] {
-  min-height: 100svh;
+  min-height: 190svh;
+}
+
+/* The rebuild plays out under the heading, before the paragraphs arrive. */
+.story[data-3d] [data-beat="rebuild"] {
+  min-height: 90svh;
 }
 
 /* Before the first beat: the system, assembled, pinned beside an empty column while the thread finds its way in.
@@ -109,5 +125,20 @@
 
   .story[data-3d] [data-track="out"] {
     padding-bottom: 46svh;
+  }
+
+  /* Short, so the heading is still below the band while the system is rebuilt in it. */
+  .story[data-3d] [data-beat="rebuild"] {
+    min-height: 40svh;
+  }
+
+  /* And the paragraphs are still below it when the system comes to rest. */
+  .story[data-3d] [data-beat="rest"] {
+    min-height: 30svh;
+  }
+
+  /* Held just under the band. */
+  .story[data-3d] [data-beat] > [data-hold] {
+    top: calc(var(--header) + 46svh + var(--s4));
   }
 }

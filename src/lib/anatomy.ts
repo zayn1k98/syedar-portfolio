@@ -242,24 +242,28 @@ export const TAGS: { text: string; part: string; at: V3; side: "left" | "right";
 const TAG = Object.fromEntries(TAGS.map((t, i) => [`${t.text}@${t.part}`, i]));
 
 /**
- * The essays' framings: the parts each one fits, as a bit per part. Parts that move during an essay are left out,
- * so the camera holds still while they do. 0 offline, 1 optimistic (interface to services), 2 optimistic widened
- * (the save's trip to storage), 3 mvvm (state and services, from the title bar up, with room around the module
- * being swapped).
+ * The essays' framings, close in on the parts each one is about: as a bit per part. Parts that move during an essay
+ * are left out, so the camera holds still while they do; the rest of the system runs on out of frame, subordinate.
+ * 0 offline (the pipeline, the gap, the server), 1 optimistic (window, state, the API client), 2 optimistic widened
+ * (the save's way on to storage), 3 mvvm (the two sockets and the pipeline, with room for the module being swapped).
  */
 export const SETS = 4;
-export const SET_PAD = [0, 0, 0, 0.45];
+export const SET_PAD = [0.1, 0.1, 0, 0.5];
 const movers = new Set(matching(/^(card|avatar|line|new|composer|stage1|stageSocket1|alt)/));
 const front = (i: number) => PARTS[i].slot <= S.services;
+const PIPELINE = /^(stage|stageSocket|slot|pipe|api|coreSocket)/;
+const STATE_Q = /^(queue|pending|stateSocket)/;
 export const SET_OF = PARTS.map((p, i) => {
   if (movers.has(i)) return 0;
-  const offline = p.slot >= S.services || /^(queue|pending|stateSocket)/.test(p.id);
-  const mvvm = (front(i) && (p.slot !== S.interface || p.id === "titlebar")) || p.slot === S.network;
-  return (offline ? 1 : 0) | (front(i) || p.slot === S.network ? 2 : 0) | 4 | (mvvm ? 8 : 0);
+  const offline = PIPELINE.test(p.id) || p.slot === S.network || /^logic/.test(p.id);
+  const optimistic = ["window", "titlebar", "sidebar"].includes(p.id) || p.slot === S.state || /^(api|coreSocket)/.test(p.id);
+  const wider = optimistic || PIPELINE.test(p.id) || p.slot === S.network || p.slot === S.backend || p.id === "remote3";
+  const mvvm = PIPELINE.test(p.id) || STATE_Q.test(p.id);
+  return (offline ? 1 : 0) | (optimistic ? 2 : 0) | (wider ? 4 : 0) | (mvvm ? 8 : 0);
 });
 
 /** Each essay's cast, as a flag per part: the parts outside it step back while it plays. */
-const CAST1 = PARTS.map((p) => p.slot >= S.services || /^(queue|pending|stateSocket)/.test(p.id));
+const CAST1 = PARTS.map((p) => p.slot >= S.services || STATE_Q.test(p.id));
 const CAST2 = PARTS.map((p, i) => front(i) || p.slot === S.network);
 const CAST3 = PARTS.map((_, i) => front(i));
 
@@ -282,6 +286,31 @@ const essay = (p: number, b: number) => ease((p - b + 0.1) / 0.2) * (1 - ease((p
 
 /** The essays' beats follow the five layers and the overview. */
 const ESSAY = LAYERS + 1;
+/** The Act V beats: the system is rebuilt over the heading, and comes to rest over the paragraphs. */
+const REBUILD = ESSAY + 3;
+/**
+ * The rebuild, foundation first: when each slot comes home (0..1 of the rebuild beat), and the arc it takes, as an
+ * offset at the middle of its way. Storage settles where it is and the rest gathers onto it, each from its own side.
+ */
+const HOME: [number, number][] = [
+  [0.56, 0.8], // interface, last
+  [0.44, 0.66], // state
+  [0.3, 0.55], // services
+  [0.28, 0.5], // local store
+  [0.2, 0.42], // network
+  [0.16, 0.4], // backend
+  [0.04, 0.26], // remote store, first
+];
+const ARC: V3[] = [
+  [0.6, -0.9, 0.6],
+  [-1.0, 0, 0.3],
+  [0, -1.0, 0.3],
+  [-0.9, -0.4, 0],
+  [0.9, 0.3, 0],
+  [0.9, 0.3, 0],
+  [0, 0.25, 0],
+];
+const slotOff = new Float32Array(SLOTS.length * 3);
 /** Assembled, the slots sit at this fraction of their depth: the internals fit behind the window. */
 const PACK = 0.4;
 export const SIGNALS = 2;
@@ -313,6 +342,10 @@ export type Sample = {
    * camera is close in, and a line hanging from the top edge would cross the parts it frames.
    */
   inside: number;
+  /** 0..1: the system at rest after the rebuild: smaller in its frame and quieter. */
+  rest: number;
+  /** World units of room kept around the whole as it packs in the rebuild, so the camera does not rush in on it. */
+  room: number;
   /** 0..1: the emphasis of the thread past the network (it steps back with the server side). */
   far: number;
   /** Per signal: opacity, where it is (an index into PORTS, fractional), and 0..1 muted (stalled). */
@@ -336,6 +369,8 @@ export const createSample = (): Sample => ({
   frame: new Float32Array(SETS),
   cut: 0,
   inside: 0,
+  rest: 0,
+  room: 0,
   far: 1,
   sig: new Float32Array(SIGNALS * 3),
   row: new Float32Array(4),
@@ -363,11 +398,13 @@ const move = (out: Sample, list: number[], x: number, y: number, z: number, vis:
     out.lit[i] = Math.max(out.lit[i], lit);
   }
 };
-/** Puts a list row (card, avatar, line) at place j: 0 is the top. */
-const row = (out: Sample, list: number[], j: number, vis: number) => {
-  const x = slotX[S.interface] + 0.12, z = slotZ[S.interface] + 0.5;
+/** Puts a list row (card, avatar, line) at place j (0 is the top), taken out of the window by k (0..1). */
+const row = (out: Sample, list: number[], j: number, vis: number, k: number) => {
+  const x = slotX[S.interface] + slotOff[0] + 0.4 + 0.12 * k;
+  const y = slotOff[1] + 0.5 - 0.46 * j + (0.06 - 0.06 * j) * k;
+  const z = slotZ[S.interface] + slotOff[2] + 0.075 + (0.5 + 0.18 * j) * k;
   for (let c = 0; c < 3; c++) {
-    set(out, list[c], x + ROW_PART[c][0], 0.56 - 0.52 * j + ROW_PART[c][1], z + 0.18 * j + ROW_PART[c][2]);
+    set(out, list[c], x + ROW_PART[c][0], y + ROW_PART[c][1], z + ROW_PART[c][2]);
     out.vis[list[c]] = vis;
   }
 };
@@ -384,14 +421,16 @@ const CARD = [0, 1, 2].map((i) => ids(`card${i}`, `avatar${i}`, `line${i}`));
 const NEW = [0, 1].map((n) => ids(`newCard${n}`, `newAvatar${n}`, `newLine${n}`));
 /** x, y, z offsets of a row's card, avatar and line from the row's place. */
 const ROW_PART: V3[] = [
-  [0.4, 0, 0.075],
-  [-0.42, 0, 0.102],
-  [0.33, 0.05, 0.103],
+  [0, 0, 0],
+  [-0.82, 0, 0.027],
+  [-0.07, 0.05, 0.028],
 ];
 const MATCH = ids("stage1", "stageSocket1");
 const ALT = ids("alt", "altCore", "altSocket");
 const ISOLATED = new Set([...MATCH, ...ALT, INDEX.slot]);
 const PIPES = ids("pipe0", "pipe1");
+const PERSIST = ids("logic0", "remote3");
+const SYNC = ids("sync", "syncDot");
 
 /** Everything the scene shows at progress `p` (beat index + fraction; -1..0 before the first beat). */
 export function sample(p: number, out: Sample) {
@@ -405,6 +444,16 @@ export function sample(p: number, out: Sample) {
     slotZ[i] = SLOTS[i].z * PACK - push;
     slotX[i] = AXIS[0] * -slotZ[i];
   }
+  // The rebuild: each slot comes home to its packed place, the whole packed onto storage where storage is.
+  const r = p - REBUILD;
+  const base = slotZ[S.remote] - SLOTS[S.remote].z * PACK;
+  for (let i = 0; i < SLOTS.length; i++) {
+    const a = r > 0 ? seg(r, HOME[i][0], HOME[i][1]) : 0;
+    const bow = 4 * a * (1 - a);
+    slotZ[i] += (SLOTS[i].z * PACK + base - slotZ[i]) * a;
+    slotX[i] = AXIS[0] * -slotZ[i];
+    for (let c = 0; c < 3; c++) slotOff[i * 3 + c] = ARC[i][c] * bow;
+  }
   // Emphasis: through the five layer beats the active layer leads and the rest step back; before and after, all equal.
   const focus = ease((p + 0.15) / 0.15) * (1 - ease((p - 4.9) / 0.25));
   for (let l = 0; l < LAYERS; l++) {
@@ -417,28 +466,44 @@ export function sample(p: number, out: Sample) {
   const u1 = p - ESSAY, u2 = p - ESSAY - 1, u3 = p - ESSAY - 2;
   const e1 = essay(p, ESSAY), e2 = essay(p, ESSAY + 1), e3 = essay(p, ESSAY + 2);
   // optimistic: the framing widens to follow the save to storage and back.
-  const wide = pulse(u2, 0.22, 0.3, 0.5, 0.58);
+  const wide = 0.6 * pulse(u2, 0.22, 0.3, 0.5, 0.58);
   // Offline: the server side steps back while the link is down, and comes back before the beat ends.
   const remote = 1 - 0.7 * pulse(u1, 0.41, 0.48, 0.72, 0.77);
   // mvvm: the replaceable module alone; everything else steps back.
   const iso = pulse(u3, 0.34, 0.4, 0.66, 0.72);
+  // Rebuilt: one pass of the thread through the whole, seen through the window; then the system rests, quieter.
+  const xray = pulse(p - REBUILD, 0.85, 0.88, 0.95, 0.98);
+  out.rest = ease((p - REBUILD - 1) / 0.5);
+  out.room = 1.2 * ease((p - REBUILD - 0.4) / 0.45);
 
   for (let i = 0; i < PARTS.length; i++) {
     const part = PARTS[i];
     const layer = LAYER_OF[i];
-    const k = part.detach && layer >= 0 ? within(p, layer, part.delay ?? 0) : 0;
+    const home = HOME[part.slot];
+    // Coming home, a part's own offset closes a little after its slot's, the later ones later.
+    const back = r > 0 ? seg(r, home[0] + (part.delay ?? 0) * 0.4, home[1] + (part.delay ?? 0) * 0.4) : 0;
+    const k = part.detach && layer >= 0 ? within(p, layer, part.delay ?? 0) * (1 - back) : 0;
     const d = part.detach;
-    set(out, i, slotX[part.slot] + part.at[0] + (d ? d[0] * k : 0), part.at[1] + (d ? d[1] * k : 0), slotZ[part.slot] + part.at[2] + (d ? d[2] * k : 0));
-    // Inside the assembled object a part is linework, until its slot comes out.
-    const solid = part.slot === S.interface ? 1 : within(p, SLOTS[part.slot].beat);
+    const o = part.slot * 3;
+    set(
+      out,
+      i,
+      slotX[part.slot] + slotOff[o] + part.at[0] + (d ? d[0] * k : 0),
+      slotOff[o + 1] + part.at[1] + (d ? d[1] * k : 0),
+      slotZ[part.slot] + slotOff[o + 2] + part.at[2] + (d ? d[2] * k : 0),
+    );
+    // Inside the assembled object a part is linework, until its slot comes out, and again once the window is back
+    // in front of it; the operational pass looks through the window for a moment.
+    let solid = part.slot === S.interface ? 1 : within(p, SLOTS[part.slot].beat) * (1 - seg(r, 0.72, 0.86));
+    solid = part.slot === S.interface ? solid * (1 - 0.5 * xray) : Math.max(solid, 0.25 * xray);
     let w = layerWeight[layer < 0 ? LAYERS : layer] * solid;
     const aside = e1 * +!CAST1[i] + e2 * (1 - wide) * +!CAST2[i] + e3 * +!CAST3[i];
     w *= 1 - 0.55 * aside;
     if (part.slot >= S.network) w *= remote;
     if (!ISOLATED.has(i)) w *= 1 - 0.7 * iso;
-    out.weight[i] = w;
+    out.weight[i] = w * (1 - 0.3 * out.rest);
     out.solid[i] = solid;
-    out.vis[i] = (0.35 + 0.65 * solid) * (1 - 0.5 * aside);
+    out.vis[i] = (0.35 + 0.65 * solid) * (1 - 0.5 * aside) * (1 - 0.2 * out.rest);
     out.lit[i] = layer >= 0 ? focus * layerOn[layer] * 0.6 : 0;
   }
   out.network = within(p, 3);
@@ -453,7 +518,7 @@ export function sample(p: number, out: Sample) {
   out.frame[1] = e2 * (1 - wide);
   out.frame[2] = e2 * wide;
   out.frame[3] = e3;
-  out.inside = e1 + e2 + e3;
+  out.inside = ease((p - ESSAY + 0.1) / 0.2);
   out.far = remote * (1 - 0.6 * (e2 * (1 - wide) + e3));
   out.sig.fill(0);
   out.tag.fill(0);
@@ -485,8 +550,10 @@ export function sample(p: number, out: Sample) {
   out.pos[INDEX.composer * 3 + 2] -= 0.05 * press;
   out.lit[INDEX.composer] = Math.max(out.lit[INDEX.composer], press);
   // The list makes room: each row moves down one place, and the one pushed past the end goes.
-  if (shift > 0) for (let i = 0; i < 3; i++) row(out, CARD[i], i + shift, 1 - ease((i + shift - 2) / 0.5));
-  for (let n = 0; n < 2; n++) row(out, NEW[n], Math.max(0, shift - 1 - n), ease((shift - n) / 0.3));
+  // Rows come home with the window in the rebuild.
+  const rowK = 1 - (r > 0 ? seg(r, HOME[0][0] + 0.08, HOME[0][1] + 0.08) : 0);
+  if (shift > 0) for (let i = 0; i < 3; i++) row(out, CARD[i], i + shift, 1 - ease((i + shift - 2) / 0.5), rowK);
+  for (let n = 0; n < 2; n++) row(out, NEW[n], Math.max(0, shift - 1 - n), ease((shift - n) / 0.3), rowK);
   out.row[0] = seg(u2, 0.5, 0.55);
   out.row[1] = 0;
   out.row[2] = seg(u2, 0.84, 0.88);
@@ -527,6 +594,13 @@ export function sample(p: number, out: Sample) {
     out.tag[TAG["Match@slot"]] = Math.max(out.tag[TAG["Match@slot"]], pulse(u3, 0.36, 0.4, 0.46, 0.5));
     out.tag[TAG["Replaceable@slot"]] = pulse(u3, 0.55, 0.59, 0.82, 0.86);
   }
+
+  // Rebuild: as the backend lands its persistence lights, as services land their pathways connect, then state syncs;
+  // once whole, a signal runs the thread from the window to storage.
+  light(out, PERSIST, 0.8 * pulse(r, 0.3, 0.36, 0.42, 0.48));
+  light(out, PIPES, 0.8 * pulse(r, 0.5, 0.55, 0.6, 0.65));
+  light(out, SYNC, 0.8 * pulse(r, 0.6, 0.64, 0.7, 0.74));
+  if (r > 0.85 && r < 1) signal(out, 0, pulse(r, 0.86, 0.87, 0.96, 0.97), (PORTS.length - 1) * seg(r, 0.87, 0.96));
 
   // A signal lights each part as it passes.
   for (let s = 0; s < SIGNALS; s++) {

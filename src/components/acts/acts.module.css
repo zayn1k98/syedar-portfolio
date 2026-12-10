@@ -342,6 +342,12 @@
   max-width: 34rem;
 }
 
+.essayText {
+  display: grid;
+  gap: var(--s2);
+  align-content: start;
+}
+
 .essay h3 {
   margin-top: var(--s2);
 }

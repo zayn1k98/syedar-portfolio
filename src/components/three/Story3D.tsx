@@ -116,20 +116,51 @@ function toScreen(x: number, y: number, z: number, cam: OrthographicCamera, widt
 }
 
 /**
- * Places a DOM word just left or right of a screen point; nothing is written while it is hidden. A word on the right
- * is kept short of `edge` (its width is read once, the first time it shows).
+ * The DOM words (layer names, essay words), each written only when it moves or fades, through typed CSS values
+ * kept per word where the browser has them, so a frame allocates no style strings. A word's width is read once,
+ * the first time it shows, so it can be kept between `lo` and `hi` (clear of the text column and the page edge).
  */
-function place(el: HTMLSpanElement | null, opacity: number, left: boolean, edge = Infinity) {
-  if (!el) return;
-  if (opacity <= 0) {
-    if (el.style.opacity !== "0") el.style.opacity = "0";
-    return;
+type Word = { el: HTMLSpanElement; w: number; x: number; y: number; o: number; tx?: CSSUnitValue; ty?: CSSUnitValue; t?: CSSTransformValue; ov?: CSSUnitValue };
+const typed = typeof window !== "undefined" && "CSSTranslate" in window && "attributeStyleMap" in HTMLElement.prototype;
+const words = new Map<HTMLSpanElement, Word>();
+function word(el: HTMLSpanElement) {
+  let wd = words.get(el);
+  if (!wd) {
+    wd = { el, w: -1, x: NaN, y: NaN, o: -1 };
+    if (typed) {
+      wd.tx = CSS.px(0);
+      wd.ty = CSS.px(0);
+      wd.t = new CSSTransformValue([new CSSTranslate(wd.tx, wd.ty)]);
+      wd.ov = CSS.number(0);
+    }
+    words.set(el, wd);
   }
-  if (!left && !el.dataset.w) el.dataset.w = String(el.offsetWidth);
-  el.style.transform = left
-    ? `translate3d(${(v.x - 12).toFixed(1)}px, ${(v.y - 9).toFixed(1)}px, 0) translateX(-100%)`
-    : `translate3d(${Math.min(v.x + 12, edge - Number(el.dataset.w)).toFixed(1)}px, ${(v.y - 9).toFixed(1)}px, 0)`;
-  el.style.opacity = opacity.toFixed(3);
+  return wd;
+}
+/** Places a word just left or right of the screen point in v; nothing is written while it is hidden or still. */
+function place(el: HTMLSpanElement | null, opacity: number, left: boolean, lo: number, hi: number) {
+  if (!el) return;
+  const wd = word(el);
+  const o = Math.round(Math.max(0, opacity) * 100) / 100;
+  if (o !== wd.o) {
+    wd.o = o;
+    if (wd.ov) {
+      wd.ov.value = o;
+      el.attributeStyleMap.set("opacity", wd.ov);
+    } else el.style.opacity = String(o);
+  }
+  if (o <= 0) return;
+  if (wd.w < 0) wd.w = el.offsetWidth;
+  const x = Math.round(Math.min(Math.max(left ? v.x - 12 - wd.w : v.x + 12, lo), hi - wd.w));
+  const y = Math.round(v.y - 9);
+  if (x === wd.x && y === wd.y) return;
+  wd.x = x;
+  wd.y = y;
+  if (wd.t && wd.tx && wd.ty) {
+    wd.tx.value = x;
+    wd.ty.value = y;
+    el.attributeStyleMap.set("transform", wd.t);
+  } else el.style.transform = `translate3d(${x}px, ${y}px, 0)`;
 }
 
 // One set of materials per part, so each part's emphasis is a few uniforms. Module-level: the frame loop recolours
@@ -142,6 +173,8 @@ const mats: Mats[] = PARTS.map((p) => ({
   dash: p.id.startsWith("newCard") ? new LineDashedMaterial({ transparent: true, dashSize: 0.05, gapSize: 0.04 }) : null,
 }));
 const treeMat = new LineBasicMaterial({ transparent: true });
+/** Parts whose first child is a fill. */
+const FILLED = PARTS.map((p) => p.shape === "box" || p.shape === "cyl" || p.shape === "dot");
 const dashed = new LineDashedMaterial({ transparent: true, dashSize: 0.08, gapSize: 0.07 });
 const sigMats = Array.from({ length: SIGNALS }, () => new MeshBasicMaterial({ transparent: true, depthTest: false }));
 const tone = { surface: new Color(), raised: new Color(), ink: new Color(), muted: new Color(), accent: new Color(), thread: new Color() };
@@ -150,17 +183,12 @@ function PartView({ part, mats, set }: { part: Part; mats: Mats; set: (g: Group 
   const rot: [number, number, number] = part.turn === "side" ? [0, Math.PI / 2, 0] : [0, 0, 0];
   return (
     <group ref={set}>
-      {part.shape === "box" && (
-        <mesh geometry={box} material={mats.fill} scale={part.size}>
-          <lineSegments geometry={boxEdges} material={mats.edge} />
-        </mesh>
-      )}
+      {/* The fill first and the edges beside it, so an empty fill can be left out of the frame on its own. */}
+      {part.shape === "box" && <mesh geometry={box} material={mats.fill} scale={part.size} />}
+      {part.shape === "box" && <lineSegments geometry={boxEdges} material={mats.edge} scale={part.size} />}
       {mats.dash && <lineSegments geometry={rowEdges} material={mats.dash} />}
-      {part.shape === "cyl" && (
-        <mesh geometry={cyl} material={mats.fill} scale={part.size}>
-          <lineSegments geometry={cylEdges} material={mats.edge} />
-        </mesh>
-      )}
+      {part.shape === "cyl" && <mesh geometry={cyl} material={mats.fill} scale={part.size} />}
+      {part.shape === "cyl" && <lineSegments geometry={cylEdges} material={mats.edge} scale={part.size} />}
       {part.shape === "frame" && <lineSegments geometry={boxEdges} material={mats.edge} scale={part.size} />}
       {part.shape === "dot" && <mesh geometry={disc} material={mats.fill} scale={part.size} rotation={rot} />}
       {part.shape === "ring" && <lineLoop geometry={ring} material={mats.edge} scale={part.size} rotation={rot} />}
@@ -237,8 +265,9 @@ function Scene({ active, onReady }: SceneProps) {
       m.edge.color.copy(tone.muted).lerp(tone.ink, part.shape === "frame" && part.tone !== "ink" ? 0 : k).lerp(tone.accent, lit);
       m.edge.opacity = (part.shape === "frame" ? 0.3 + 0.6 * k : 0.3 + 0.7 * k) * vis;
       m.fill.opacity = part.shape === "dot" ? (0.25 + 0.75 * k) * vis * (0.3 + 0.7 * out.solid[i]) : (0.2 + 0.74 * k) * out.solid[i] * vis;
-      // Linework hides nothing: an invisible fill must not take the depth of what is drawn after it.
+      // Linework hides nothing: an invisible fill must not take the depth of what is drawn after it, nor a draw call.
       m.fill.depthWrite = out.solid[i] > 0.5;
+      if (gi && FILLED[i]) gi.children[0].visible = m.fill.opacity > 0.002;
       if (m.dash) {
         // An added row: dashed while pending, greyed if its save failed, solid once confirmed.
         const n = part.id === "newCard0" ? 0 : 1;
@@ -262,10 +291,15 @@ function Scene({ active, onReady }: SceneProps) {
     // Framing: the whole system as it stands, or an essay's parts, crossfaded, into the right half on desktop or the
     // band on a tablet. Bounds are on the camera's right and up axes, in world units.
     const desk = size.width >= 1024;
+    // In the essays the frame keeps room on the right for their words; at rest the system draws in to a smaller
+    // frame, so the contact below is what holds the eye.
     const x0 = desk ? size.width * 0.54 + 88 * out.overview : 32 + 96 * out.overview;
-    const x1 = desk ? size.width - Math.max(72, size.width * 0.07) : size.width - 32;
+    const x1 = desk ? size.width - Math.max(72, size.width * 0.07) - 64 * out.inside * (1 - out.rest) : size.width - 32;
     const y0 = desk ? 40 : 20;
     const y1 = size.height - (desk ? 56 : 24);
+    // Words stay clear of the text column (desktop) and of the page's beat marks at the right edge.
+    const lo = desk ? size.width * 0.54 : 8;
+    const hi = size.width - 48;
     for (let b = 0; b < bounds.length; b += 4) {
       bounds[b] = bounds[b + 2] = Infinity;
       bounds[b + 1] = bounds[b + 3] = -Infinity;
@@ -279,7 +313,7 @@ function Scene({ active, onReady }: SceneProps) {
       const r = v.dot(right), u = v.dot(up);
       for (let b = gapPart ? 1 : 0; b <= SETS; b++) {
         if (b && !(SET_OF[i] & (1 << (b - 1)))) continue;
-        const e = pad + (b ? SET_PAD[b - 1] : 0);
+        const e = pad + (b ? SET_PAD[b - 1] : out.room);
         bounds[b * 4] = Math.min(bounds[b * 4], r - e);
         bounds[b * 4 + 1] = Math.max(bounds[b * 4 + 1], r + e);
         bounds[b * 4 + 2] = Math.min(bounds[b * 4 + 2], u - e);
@@ -297,7 +331,7 @@ function Scene({ active, onReady }: SceneProps) {
       u0 += k * bounds[b * 4 + 2];
       u1 += k * bounds[b * 4 + 3];
     }
-    const zoom = Math.min((x1 - x0) / (r1 - r0), (y1 - y0) / (u1 - u0));
+    const zoom = Math.min((x1 - x0) / (r1 - r0), (y1 - y0) / (u1 - u0)) * (1 - 0.3 * out.rest);
     // The system's centre goes to the centre of its frame: offset from the canvas centre, in world units.
     const dx = ((x0 + x1) / 2 - size.width / 2) / zoom;
     const dy = (size.height / 2 - (y0 + y1) / 2) / zoom;
@@ -373,7 +407,7 @@ function Scene({ active, onReady }: SceneProps) {
       const i = INDEX[LABELS[n].part];
       const at = LABELS[n].at;
       if (out.overview > 0) toScreen(pos[i * 3] + at[0], pos[i * 3 + 1] + at[1], pos[i * 3 + 2] + at[2], cam, size.width, size.height);
-      place(labelEls[n], out.overview, true);
+      place(labelEls[n], out.overview, true, lo, hi);
     }
     // The essays' words, on the parts they name.
     for (let n = 0; n < TAGS.length; n++) {
@@ -384,8 +418,7 @@ function Scene({ active, onReady }: SceneProps) {
         else curve.getPoint(atPort(on), w);
         toScreen(w.x, w.y, w.z, cam, size.width, size.height);
       }
-      // Clear of the page's beat marks at the right edge.
-      place(tagEls[n], out.tag[n], TAGS[n].side === "left", size.width - 48);
+      place(tagEls[n], out.tag[n], TAGS[n].side === "left", lo, hi);
     }
   });
 
@@ -417,7 +450,7 @@ function Scene({ active, onReady }: SceneProps) {
   );
 }
 
-export default function Story3D(props: SceneProps) {
+export default function Story3D({ onLost, ...props }: SceneProps & { onLost: () => void }) {
   return (
     <>
       <Canvas
@@ -427,6 +460,8 @@ export default function Story3D(props: SceneProps) {
         dpr={[1, 1.5]}
         frameloop={props.active ? "demand" : "never"}
         gl={{ antialias: true, alpha: true, powerPreference: "low-power" }}
+        // A lost context is not waited for: the page goes back to its drawings (see SystemStory).
+        onCreated={({ gl }) => gl.domElement.addEventListener("webglcontextlost", onLost, { once: true })}
       >
         <Scene {...props} />
       </Canvas>

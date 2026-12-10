@@ -55,7 +55,9 @@ export function ActFour() {
                   <SystemFlat />
                 </Reveal>
               </div>
-              <Proof kind="illustration">{depth.diagramNote}</Proof>
+              <div data-hold>
+                <Proof kind="illustration">{depth.diagramNote}</Proof>
+              </div>
             </div>
 
             {depth.essays.map((e, i) => {
@@ -67,21 +69,24 @@ export function ActFour() {
                       <EssayDiagram id={e.id} />
                     </Reveal>
                   </div>
-                  <h3 className="h3">{e.title}</h3>
-                  {e.body.map((p, j) => (
-                    <p key={j}>{p}</p>
-                  ))}
-                  <p className={`small ${styles.essayFrom}`}>
-                    From{" "}
-                    <Link href={`/work/${from.slug}`} className="textlink">
-                      {from.title}
-                    </Link>
-                  </p>
-                  {i === depth.essays.length - 1 && depth.essaysDraft && (
-                    <Proof kind="draft" className={styles.essayDraft}>
-                      These three notes were written from the project facts. They stand in for Syed&rsquo;s own reasoning.
-                    </Proof>
-                  )}
+                  {/* With 3D, held in view (sticky) while the scene demonstrates it. */}
+                  <div data-hold className={styles.essayText}>
+                    <h3 className="h3">{e.title}</h3>
+                    {e.body.map((p, j) => (
+                      <p key={j}>{p}</p>
+                    ))}
+                    <p className={`small ${styles.essayFrom}`}>
+                      From{" "}
+                      <Link href={`/work/${from.slug}`} className="textlink">
+                        {from.title}
+                      </Link>
+                    </p>
+                    {i === depth.essays.length - 1 && depth.essaysDraft && (
+                      <Proof kind="draft" className={styles.essayDraft}>
+                        These three notes were written from the project facts. They stand in for Syed&rsquo;s own reasoning.
+                      </Proof>
+                    )}
+                  </div>
                 </article>
               );
             })}
