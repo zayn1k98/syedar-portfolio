@@ -309,24 +309,35 @@
 
 .layers {
   display: grid;
-  gap: var(--s6);
+  gap: var(--s12);
 }
 
-.layer {
+/* Each layer and each essay continues the act heading's voice: a display heading, reading-size text, the number as
+   a quiet annotation above. The headings stop short of the act heading's size, which stays the largest. */
+.layer,
+.essayText {
   display: grid;
-  grid-template-columns: 2.5rem 1fr;
-  align-items: baseline;
-  row-gap: 4px;
-  max-width: 34rem;
+  gap: var(--s3);
+  align-content: start;
+  max-width: 38ch;
+  font-size: var(--t-lede);
+  line-height: 1.55;
 }
 
-.layerName {
-  font-weight: 500;
+.layerNum {
+  font-size: 0.8125rem;
+  margin-bottom: calc(var(--s1) * -1);
+}
+
+.layerName,
+.essayTitle {
+  font-size: min(var(--t-h2), 4rem);
+  line-height: 1.04;
+  margin-bottom: calc(var(--s1) * -0.5);
 }
 
 .layerBody {
-  grid-column: 2;
-  color: var(--muted);
+  color: var(--ink);
 }
 
 .overview {
@@ -337,27 +348,24 @@
 
 .essay {
   display: grid;
-  gap: var(--s2);
+  gap: var(--s4);
   align-content: start;
   max-width: 34rem;
 }
 
-.essayText {
-  display: grid;
-  gap: var(--s2);
-  align-content: start;
-}
-
-.essay h3 {
-  margin-top: var(--s2);
-}
-
+/* The project the note comes from, between the reading text and the meta notes in size. */
 .essayFrom {
-  margin-top: var(--s1);
+  font-size: 0.9375rem;
 }
 
 .essayDraft {
-  margin-top: var(--s2);
+  margin-top: var(--s1);
+}
+
+/* With 3D the held beats follow on from one another: their spacing is the scroll each plays for (SystemStory). */
+[data-3d] .track,
+[data-3d] .layers {
+  row-gap: 0;
 }
 
 /* On the paper itself, in the line's ink: the drawings and the line read as one hand. */

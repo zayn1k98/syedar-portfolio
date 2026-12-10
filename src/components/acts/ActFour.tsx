@@ -41,10 +41,13 @@ export function ActFour() {
           <div className={`wrap grid ${styles.track}`}>
             <ol className={styles.layers}>
               {depth.layers.map((l, i) => (
-                <li key={l.id} data-beat={`layer-${l.id}`} className={styles.layer}>
-                  <span className="meta">{String(i + 1).padStart(2, "0")}</span>
-                  <h3 className={styles.layerName}>{l.name}</h3>
-                  <p className={styles.layerBody}>{l.body}</p>
+                <li key={l.id} data-beat={`layer-${l.id}`}>
+                  {/* With 3D, held beside the scene while this layer comes apart. */}
+                  <div data-hold className={styles.layer}>
+                    <span className={`meta ${styles.layerNum}`}>{String(i + 1).padStart(2, "0")}</span>
+                    <h3 className={styles.layerName}>{l.name}</h3>
+                    <p className={styles.layerBody}>{l.body}</p>
+                  </div>
                 </li>
               ))}
             </ol>
@@ -71,7 +74,7 @@ export function ActFour() {
                   </div>
                   {/* With 3D, held in view (sticky) while the scene demonstrates it. */}
                   <div data-hold className={styles.essayText}>
-                    <h3 className="h3">{e.title}</h3>
+                    <h3 className={styles.essayTitle}>{e.title}</h3>
                     {e.body.map((p, j) => (
                       <p key={j}>{p}</p>
                     ))}

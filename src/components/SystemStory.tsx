@@ -105,7 +105,11 @@ export function SystemStory({ children }: { children: React.ReactNode }) {
     let shown = "";
     const mark = () => {
       const beat = activeBeat();
-      if (beat !== shown) el.setAttribute("data-beat-active", (shown = beat));
+      if (beat === shown) return;
+      // The beat being played is marked, so the held text of the others can step back (SystemStory.module.css).
+      el.querySelector(`[data-beat="${shown}"]`)?.removeAttribute("data-on");
+      el.querySelector(`[data-beat="${beat}"]`)?.setAttribute("data-on", "");
+      el.setAttribute("data-beat-active", (shown = beat));
     };
     // The point of the story being read, while live, so a change of layout (a resize, a rotation) keeps it.
     // Only once the beats have been measured live: until then progress maps scroll onto the page without 3D.
@@ -124,6 +128,14 @@ export function SystemStory({ children }: { children: React.ReactNode }) {
       // Under a tablet's band only the bottom half of the screen is text, so a beat is read low down: it starts
       // as it rises into view and is still below the band when it ends.
       const read = (stage.current?.offsetHeight ?? innerHeight) < 0.8 * innerHeight ? 0.9 : 0.55;
+      // Held text is centred on what it is held against: the stage on desktop (where the system is framed), the
+      // screen below the band on a tablet. A block taller than that starts at its top instead.
+      const pin = stage.current ? parseFloat(getComputedStyle(stage.current).top) || 0 : 0;
+      const [from, to2] = read > 0.55 ? [pin + (stage.current?.offsetHeight ?? 0), innerHeight] : [pin, pin + (stage.current?.offsetHeight ?? innerHeight)];
+      for (const hold of el.querySelectorAll<HTMLElement>("[data-beat] > [data-hold]")) {
+        const top = `${Math.round(Math.max(from + 24, (from + to2 - hold.offsetHeight) / 2))}px`;
+        if (hold.style.getPropertyValue("--hold-top") !== top) hold.style.setProperty("--hold-top", top);
+      }
       const knots: number[] = [];
       for (let i = 0; i < beats.length; i++) {
         const box = beats[i].getBoundingClientRect();

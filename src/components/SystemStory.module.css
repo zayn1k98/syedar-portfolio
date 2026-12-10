@@ -71,29 +71,55 @@
   visibility: hidden;
 }
 
-/* Each beat is given the scroll its motion takes and no more: a layer comes apart in about half a screen. */
+/* Each held beat is its text, held, then the scroll its motion takes and no more (a spacer after the text, inside
+   the beat, so the text stays stuck over it): a layer comes apart in about half a screen, the overview reads its
+   labels, an essay plays its demonstration. */
 .story[data-3d] [data-beat] {
-  min-height: 56svh;
   align-content: start;
 }
 
-.story[data-3d] [data-beat^="layer-"] {
-  min-height: 44svh;
+.story[data-3d] :is([data-beat^="layer-"], [data-beat="overview"], [data-beat^="essay-"])::after {
+  content: "";
+  display: block;
+  height: var(--play);
 }
 
-/* The overview's note and each essay's text are held in the reading zone while the scene plays beside them (see
-   story.ts): the beat is long, the text sticks, and the scroll in between drives the demonstration. */
-.story[data-3d] [data-beat] > [data-hold] {
-  position: sticky;
-  top: calc(var(--header) + 14svh);
+.story[data-3d] [data-beat^="layer-"] {
+  --play: 40svh;
 }
 
 .story[data-3d] [data-beat="overview"] {
-  min-height: 110svh;
+  --play: 70svh;
 }
 
 .story[data-3d] [data-beat^="essay-"] {
-  min-height: 190svh;
+  --play: 150svh;
+}
+
+/* The text is held at the centre of what it is held against (measured, see SystemStory), and the next beat's text
+   takes its place as it leaves. */
+.story[data-3d] [data-beat] > [data-hold] {
+  position: sticky;
+  top: var(--hold-top, calc(var(--header) + 14svh));
+}
+
+.story[data-3d] [data-beat="rest"] {
+  min-height: 56svh;
+}
+
+/* One layer at a time: a layer's text (and the overview's note) shows while its beat plays, and the next one takes
+   its place as it arrives; before the first beat, the first layer's text rises into place. The essays stay, as
+   their links must stay reachable, and their long play keeps them apart anyway. */
+.story[data-3d] :is([data-beat^="layer-"], [data-beat="overview"]) > [data-hold] {
+  transition: opacity var(--dur-m) var(--ease-in-out);
+}
+
+.story[data-3d] :is([data-beat^="layer-"], [data-beat="overview"]):not([data-on]) > [data-hold] {
+  opacity: 0;
+}
+
+.story[data-3d]:is(:not([data-beat-active]), [data-beat-active=""]) [data-beat="layer-client"] > [data-hold] {
+  opacity: 1;
 }
 
 /* The rebuild plays out under the heading, before the paragraphs arrive. */
@@ -101,14 +127,14 @@
   min-height: 90svh;
 }
 
-/* Before the first beat: the system, assembled, pinned beside an empty column while the thread finds its way in.
-   Long enough that the first beat reaches the reading line a quarter screen after the stage pins. */
+/* Before the first beat: the system, assembled, pinned while the thread finds its way in and the first layer's text
+   rises into place (it is held from progress 0). */
 .story[data-3d] [data-track="in"] {
-  padding-top: calc(80svh - 128px);
+  padding-top: calc(64svh - 128px);
 }
 
-/* Tablets: a band at the top of the screen, on the page's own paper, with the text scrolling under it. The track
-   starts and ends a band's height away, so no beat is ever under the band. */
+/* Tablets: a band at the top of the screen, on the page's own paper, with the text scrolling under it. The band lets
+   go just after the last paragraph reaches it, so there is no blank, pinned stretch before the contact. */
 @media (max-width: 1023px) {
   .rail {
     z-index: 1;
@@ -120,11 +146,11 @@
   }
 
   .story[data-3d] [data-track="in"] {
-    padding-top: calc(105svh - 128px);
+    padding-top: calc(85svh - 128px);
   }
 
   .story[data-3d] [data-track="out"] {
-    padding-bottom: 46svh;
+    padding-bottom: var(--s4);
   }
 
   /* The rebuild needs its room here too; the heading goes under the band for the last of it. */
@@ -142,8 +168,4 @@
     min-height: 30svh;
   }
 
-  /* Held just under the band. */
-  .story[data-3d] [data-beat] > [data-hold] {
-    top: calc(var(--header) + 46svh + var(--s4));
-  }
 }
