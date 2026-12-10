@@ -38,25 +38,26 @@
 
 ## Execution & Validation
 1. **[2026-12-07] Validate against the production build, not dev, and run the whole QA after every item, not once at the end**
-   Do instead: `npm run build`, `npx next start -p 3211`, then `BASE=http://localhost:3211 npm run qa` (89 checks; add `BROWSER=webkit` for Safari's engine; Playwright Firefox does not launch on this machine) and `npm run check:contrast`. Six audit items ran with only their own probe and the opening had stopped ending; the full run caught it.
+   Do instead: `npm run build`, `npx next start -p 3211`, then `BASE=http://localhost:3211 npm run qa` (96 checks; add `BROWSER=webkit` for Safari's engine; Playwright Firefox does not launch on this machine) and `npm run check:contrast`. Six audit items ran with only their own probe and the opening had stopped ending; the full run caught it. When another server already owns `.next` and port 3211, build and serve your own: `NEXT_DIST_DIR=.next-v02 npm run build`, then `NEXT_DIST_DIR=.next-v02 npx next start -p 3212` in the background, `BASE=http://localhost:3212`, and stop only that pid at the end (never a plain `npm run build`, which overwrites the running server's files).
 2. **[2026-12-09] Scroll-driven CSS animations are in `document.getAnimations()` with a finite end**
    Do instead: whenever code waits for or `finish()`es "everything arriving" (the opening's `arriving()`, QA's late check), keep only `a.timeline === document.timeline`; otherwise it waits until the reader reaches the bottom, and `finish()` unhooks the line from the scroll.
 3. **[2026-12-07] A text match in raw HTML also matches the RSC payload**
    Do instead: assert on the element (`/<h1[^>]*>…/`) and on a never-seen URL when testing server output or status codes.
-4. **[2026-12-07] `sed` one-liners silently miss multi-line objects (e.g. `features` in `src/config.ts`)**
-   Do instead: grep the file after editing and confirm the built result changed before trusting a test.
-5. **[2026-12-08] The opening holds `/` for several seconds, blocks every probe, and plays once per session; its end is `intro:end`, not a class**
+4. **[2026-12-08] The opening holds `/` for several seconds, blocks every probe, and plays once per session; its end is `intro:end`, not a class**
    Do instead: set `window.__noIntro = true` in an init script for any scripted visit to `/` (qa `open()` does unless `intro: true`), and use a fresh browser context to see it again (a reload will not). Never wait on an in-page promise without a timeout. Classes: `intro` (writing), `intro-out` (until the name lands), `intro-reveal` (until `intro:end`), `intro-cascade` (for good), so test for the exact one. Tie what follows an animation to its `finished` promise, not to a timer beside it (a timer fires early, and does not wait for an animation that started late); a finished dashoffset can read `1e-16` in Chrome (compare with a tolerance). The cover's 7 s CSS fallback (`bail`) is switched off once script starts; script must first check it has not already fired (`visibility: hidden`) and end the opening if so, or it brings the cover back over a page the reader already has. Exercise slow arrivals with `page.route` delays on `**/_next/static/**/*.js` (4.5 s, 8 s, aborted) and on `**/*.woff2`.
-6. **[2026-12-07] Dev and production differ: React StrictMode double-runs effects, and CSS-module class names change shape**
+5. **[2026-12-07] Dev and production differ: React StrictMode double-runs effects, and CSS-module class names change shape**
    Do instead: make effect clean-up safe to re-run (the intro stands down, it does not end); give test hooks a `data-*` attribute (`data-intro`) instead of matching class names; run new checks on the production build before trusting them.
-7. **[2026-12-07] Lenis carries its glide across a route change (page opened at 2933, not 0)**
+6. **[2026-12-07] Lenis carries its glide across a route change (page opened at 2933, not 0)**
    Do instead: keep `stopInertiaOnNavigate` plus `reset()/stop()/start()` on pathname change in `Providers.tsx`; test navigation by clicking mid-glide, not after the page settles.
-8. **[2026-12-07] `el.getAnimations()` ignores children; one odd Lighthouse run is not a finding**
+7. **[2026-12-07] `el.getAnimations()` ignores children; one odd Lighthouse run is not a finding**
    Do instead: use `getAnimations({ subtree: true })` when the animation lives on child nodes; repeat a bad Lighthouse run 5+ times and probe long tasks directly before blaming a change (and never start it right after a QA run).
-9. **[2026-12-08] Checks that read computed styles cannot see a wrong paint (Safari drew the line in pieces and left the name unmoved while all checks passed)**
+8. **[2026-12-08] Checks that read computed styles cannot see a wrong paint (Safari drew the line in pieces and left the name unmoved while all checks passed)**
    Do instead: after any change to an animation, look at frames in WebKit as well as Chrome, mid-animation, at desktop and phone sizes. To photograph a moment, pause it (`a.pause(); a.currentTime = t` on `document.getAnimations()`), wait, then screenshot: a WebKit screenshot of a moving page lags the values read just before it. To settle a doubt, sample the screenshot's pixels along `getPointAtLength` and compare engines. "Do two moving things touch" needs measuring too: distance per frame between their points, at phone sizes first (QA's `apart`). Keep ending the opening on `scroll`, `scrollY > 0` at mount, and a change of width. GSAP runs on the page's clock, so step it instead: `page.clock.install({ time: 0 }); page.clock.pauseAt(1000)` before `goto` (after it throws "cannot fast-forward to the past"), then `page.clock.runFor(ms)` and screenshot; CSS and WAAPI animations are not held by it.
-10. **[2026-12-08] Sizes outside the QA matrix hide layout bugs (header overflowed at 640-700px; the knot's start sits behind the 64px opaque header on laptop windows under ~800px tall)**
+9. **[2026-12-08] Sizes outside the QA matrix hide layout bugs (header overflowed at 640-700px; the knot's start sits behind the 64px opaque header on laptop windows under ~800px tall)**
    Do instead: when the header or hero changes, also check 640, 667x375, 700, and short laptops (1440x780, 1536x730, 1366x650); read element edges, not only `scrollWidth` (a fixed header does not widen the page).
+
+10. **[2026-12-10] The Act IV-V story's state is a pure function of scroll, measured on resize and layout change, never on scroll**
+   Do instead: prove any change to it with pixel diffs of the stage after a slow wheel scroll against a direct jump to the same `scrollY` (0 px apart now), and the QA block checks `data-beat-active` the same way (wheel, jump, reload). A jump to `#contact` must land the contact block on screen, not the section top.
 
 ## Performance
 1. **[2026-12-08] Lighthouse baseline for `/` is 100 on mobile and desktop (5 runs each; mobile LCP 1.06 s), and LCP ignores occlusion**
@@ -83,17 +84,17 @@
    Do instead: read `node_modules/next/dist/docs/` before using any Next API; `params` is a Promise, `cacheComponents` is on, `dynamicParams` is unsupported.
 3. **[2026-12-07] Per-element Motion components cost main-thread time (home scored 89)**
    Do instead: use `data-reveal` + the one IntersectionObserver in `Providers.tsx`; keep Motion for scroll-linked values only.
-4. **[2026-12-07] drei `<Line>` rebuilds geometry when `points` is a new array**
-   Do instead: pass a stable module-level array and mutate positions in `useFrame`.
-5. **[2026-12-07] A scroll-linked fade resolves to 0 when the scroll range has no length (reduced motion, `.no-motion`)**
+4. **[2026-12-07] A scroll-linked fade resolves to 0 when the scroll range has no length (reduced motion, `.no-motion`)**
    Do instead: pin such elements to `opacity: 1 !important` in those modes and assert their opacity in the reduced-motion QA block.
-6. **[2026-12-08] Two ways a dashed SVG stroke breaks: with `vector-effect: non-scaling-stroke` (everywhere), and in Safari along a path of hundreds of straight segments (seen in Playwright's WebKit with 420 points: the dash started again at segments 127, 254 and 381; 140 points were fine)**
+5. **[2026-12-08] Two ways a dashed SVG stroke breaks: with `vector-effect: non-scaling-stroke` (everywhere), and in Safari along a path of hundreds of straight segments (seen in Playwright's WebKit with 420 points: the dash started again at segments 127, 254 and 381; 140 points were fine)**
    Do instead: join a long run of points with curves (`curved()` in `src/lib/line.ts`; QA fails at 120 straight segments), and show a non-scaling line through a mask whose own strokes carry the dash (the thread in `Intro.tsx`: one mask stroke opens the window, a second closes it). Hide `offset-path` signals under reduced motion and `.no-motion`.
-7. **[2026-12-08] WebKit does not always start a CSS transition declared in the same style change as the value it should carry (the name stayed put in 2 runs of 5; cause not found)**
+6. **[2026-12-08] WebKit does not always start a CSS transition declared in the same style change as the value it should carry (the name stayed put in 2 runs of 5; cause not found)**
    Do instead: start such a move with `el.animate(...)` (easing read from the token with `getComputedStyle`), and act on its `finished` promise.
-8. **[2026-12-08] Holding parts of the page back for a staged arrival: three traps**
+7. **[2026-12-08] Holding parts of the page back for a staged arrival: three traps**
    Do instead: put the delays on a class that is removed when the sequence ends (`intro-reveal`), because a delayed animation left in place replays whenever its element is displayed again (breakpoints, the mobile sheet's theme switch); override only `animation-delay` where a base animation exists, at equal or higher specificity (`html.js.intro-reveal …` against `html.js:not(.intro) …`); hold anything whose opacity Motion drives from scroll (the "Begin" cue) by transform instead.
-9. **[2026-12-07] Shell and script traps: `cd` into node_modules moves the session directory; zsh does not word-split `$r`; an unquoted `--include=*.ts` or `src/*.ts*` kills the whole command on no match; a scratchpad script cannot `import "playwright-core"`**
+8. **[2026-12-07] Shell and script traps: `cd` into node_modules moves the session directory; zsh does not word-split `$r`; an unquoted `--include=*.ts` or `src/*.ts*` kills the whole command on no match; a scratchpad script cannot `import "playwright-core"`**
    Do instead: use absolute paths, `${=r}` to split a "route theme" pair, plain `grep -rn pattern src` without globs, and `createRequire("<project root>/")("playwright-core")`. After every `npm run build`, stop and restart `next start` before measuring (the running server keeps the old build). In page scripts, Lenis puts `window.scrollTo` back: scroll with `page.mouse.wheel`, and Playwright's `click` scrolls its target into view first.
-10. **[2026-12-10] A scroll-driven line that comes back from `display: none` keeps its old scroll range in Chrome (after a WebGL loss the 2D track line stopped 900 px above its nib)**
+9. **[2026-12-10] A scroll-driven line that comes back from `display: none` keeps its old scroll range in Chrome (after a WebGL loss the 2D track line stopped 900 px above its nib; a Chapter line first shown from `display: none` keeps a stale scroll-timeline range)**
    Do instead: hide such lines by collapsing them (`height: 0; visibility: hidden`), never `display: none`, and after any 3D/2D switch compare the line's clip end with the nib's position. Story progress is a knot table (`story.knots`, inverse `scrollFor`): probes that place the page at a progress must mirror it, and must find the story's stage with `[...document.querySelectorAll("[data-3d] [data-ready]")].at(-1)` (the first match is another scene).
+10. **[2026-12-10] A reload restores scroll onto the shorter 2D page, before 3D is live (the live page is several screens taller), so the reader came back at the wrong beat**
+   Do instead: `SystemStory` saves the story point (`story:p`, in `sessionStorage`) on `pagehide` and, once live after a reload, scrolls to `scrollFor(p)`; verify reloads at several beats, in both engines, as QA's determinism block does.

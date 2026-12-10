@@ -46,8 +46,8 @@ The line is the only decorative element, and it does a job in every act:
 | I. The Opening | A knot in three dimensions. Scrolling untangles it. |
 | II. The Person | It sweeps to the margin and runs beside the text. |
 | III. The Work | It becomes a trunk, with a branch to each case study. |
-| IV. Beneath the Surface | It becomes one request, finding its way down through the system. |
-| V. The Next Thing | It opens across the page and comes to rest. |
+| IV. Beneath the Surface | It leaves the margin, enters a 3D system as a thread, and runs through it while the system is taken apart. |
+| V. The Next Thing | It leaves the system, returns to the margin, opens across the page and comes to rest. |
 
 Its tip stays at one height in the window, so the line appears to be drawn by reading. The same thread runs down the margin of every case study. A small nib, the accent dot the opening's pen has, rides the end being drawn, so the pen stays with the reader all the way down; at the end of the page it rests where the line does. The drawing is a scroll-driven animation in the browser itself, so no script runs on a scroll frame (browsers without it draw the line from script, without the nib).
 
@@ -78,15 +78,27 @@ Text does not fade or rise into place; it is simply there. Only drawings arrive,
 
 Opening a case study from the work list, its title moves from the row into the top of the page rather than being replaced, and "Back to all work" moves it back. (The browser's own Back and Forward buttons do not animate: the router keeps those instant so the reader's place is restored exactly.)
 
-There are exactly three 3D moments (the knot, the point cloud, the system model), each showing something a flat drawing shows less well. Each has a 2D version that paints first, and is all a phone ever loads. With a mouse or trackpad, the knot turns a little towards the pointer and tilts a few degrees towards its height, less as it straightens; the easing follows elapsed time, not frames, so it moves the same at 60 and 120 Hz.
+There are exactly three 3D moments (the knot, the point cloud, the system), each showing something a flat drawing shows less well. The system now runs through Acts IV and V as one scene rather than a picture in one act. Each has a 2D version that paints first, and is all a phone ever loads. With a mouse or trackpad, the knot turns a little towards the pointer and tilts a few degrees towards its height, less as it straightens; the easing follows elapsed time, not frames, so it moves the same at 60 and 120 Hz.
 
 ### Beneath the Surface
 
-The first version of this act drew five flat slabs, which showed that a system has layers and nothing else. The new one shows what the layers are for. Twenty-four parts sit on five planes (interface, state, services, backend, storage) and forty-one links run between them, each part depending on the two nearest below it. Small signals travel the busiest links all the time. One heavier line, in the line's own colour, is a single request picking its way from the top plane to the bottom and back. Choosing a layer in the list lights up that plane and everything it touches.
+The first version of this act drew five flat slabs, and the second a picture of a system with a request travelling through it. Both showed that a system has layers and nothing else. The version now built keeps the reader inside one system for Acts IV and V and takes it apart in front of them, in the order a person meets it.
 
-The point it makes is the one the act's text makes: what a person sees is one plane out of five, and the interesting work is in the crossings. The picture is a general shape for a client and the services behind it. It is labelled as an illustration and is not the architecture of any product. The 2D and 3D versions are drawn from the same list of parts and links, so they cannot disagree.
+**One system, kept on screen.** A single app (an interface, a store of state, services, a backend and storage) is drawn once, in one 3D scene that stays in place while the text scrolls past it. On a wide screen the scene fills the window with the system on the right and the words on the left; on a tablet it is a band at the top with the words below. The camera is orthographic and near-isometric, the surfaces are matte, and the edges are drawn fine. Nothing is lit for show: one key light, no bloom. The words on the parts are the words already in the text (Detect, Match, Answer, Server, Pending, Saved, Replaceable).
 
-The three small diagrams under it were redrawn in the same language (a ring is a part, a thin line a dependency, the heavy line the request, a dot travelling it): the work staying on the phone with a broken link to the server; a message shown at once and confirmed later; three neighbours exchanging intent and state, with the last one replaceable. Each moves one dot, and is complete without it.
+**The thread goes in and comes out.** In the margin the Unfolding Line is a drawn stroke, as in every other act. At the top of the act it runs to a port at the edge of the scene and stops being drawn: from there the thread is inside the system, in the line's own colour, and the 2D line is not drawn through the pinned stretch at all. At the end of the act the thread leaves by a second port, and Act V's line begins there and returns to the margin. The hand-off was measured at 0 to 1 px.
+
+**Taken apart from the outside in.** The first beats are the five layers, interface first. Each comes away from the rest in turn: the app window's panels detach one by one, the store separates into its cells and queue, the services into their modules and sockets, the backend across a gap from the client, and the stored records last. Each beat gives a layer as much scroll as its motion takes, about half a screen, and the overview that follows shows the five apart at once.
+
+**Three demonstrations in the same system.** The three essays are not separate diagrams. Each is played in the system on screen, while its text is held beside it: with the network gone, the work stays on the device and the request waits as a pending item; a result is shown at once and then confirmed, with one case that fails and is tried again; one module is swapped for another without the parts either side changing. Each is scrubbed by scroll, not played on a timer, so it can be run backwards or stopped half way. Each essay's "From" link goes to the case study the idea came from and stays clickable over the scene.
+
+**Rebuilt foundation first.** The act then puts the system back together, storage first and the interface last, on paths different from the ones it came apart on. It is not the disassembly played in reverse: building and dismantling are different jobs, and the order says which parts the others stand on. A last pass touches the three principles again. Then the thread leaves, the scene is released from its pin, and the contact is the thing in focus.
+
+**One rule for state.** Where the scene is at any moment is a function of how far the page has scrolled and nothing else. The page measures its own layout when it changes, never while scrolling, and the scene reads the scroll position when it draws, and draws only when something has changed. Reaching a place by scrolling slowly, by jumping, or by reloading there gives the same picture (checked pixel by pixel: no difference between wheel and jump). A link to the contact lands on the contact itself, not on the top of a long section.
+
+**Phones, reduced motion and no WebGL.** Under 640 px, with reduced motion, without WebGL or when the scene fails to start, nothing is in 3D: the same system is shown as flat drawings, each in its place, and the thread is one continuous line down the margin. They are in the page from the start and are hidden only once the 3D scene has drawn its first frame, so every word and every drawing is there without script. Phones do not load the 3D scene at all, for speed and battery. The scene is set up when the browser is idle, or after the opening has ended, never as the reader scrolls towards it.
+
+The system is a general shape for a client and the services behind it. It is labelled as an illustration and is not the architecture of any product. The text above the picture still describes the earlier drawing and needs new wording from Syed (see `PLACEHOLDERS.md`).
 
 ## Honesty as part of the design
 

@@ -4,6 +4,28 @@ Measured on 7 December 2026 against the production build (`npm run build`, then 
 
 Environment: Next.js 16.5.0, React 19.3.1, Node 26.13, Google Chrome 158, Playwright WebKit 27.2 (Safari's engine), Lighthouse 13.7, macOS.
 
+## portfolio-v0.2 build (10 December 2026)
+
+Measured on branch `portfolio-v0.2` (Acts IV and V rebuilt as one scroll-driven 3D system), on a production build made to `.next-v02` and served on port 3212, in Chrome 158 and Playwright WebKit 27.2. Numbers marked "phase" were measured by the phase that built the part, not re-run for this section.
+
+**Automated checks.** 96 of 96 in Chrome and 96 of 96 in WebKit (89 before, 7 more with the new Act IV and V checks). `npm run check:contrast` passes, and `tsc --noEmit` and `eslint src scripts` are clean.
+
+The old Act IV probes (travelling dots, layer buttons) were replaced. With 3D live, the new checks are: the story root has `data-3d`; exactly one canvas in the story; `data-beat-active` takes the eleven beat names in order under a slow wheel scroll; at about nine places the beat after a slow wheel scroll equals the beat after a direct jump to the same `scrollY`, and after a reload there (three places); each essay's "From" link is hit by `elementFromPoint` at its centre while its text is held; the Contact link in the menu lands with the contact block fully on screen. On a 390 px phone and with reduced motion: the 2D drawings are all visible, no canvas, and no chapter line of the gutter is collapsed or hidden. The "undrawn lines" check now ignores lines with no height, and "contact is one action away" checks the contact block on screen after the nav click instead of the section's top. The page exposes no progress number, so the checks use `data-beat-active` only; the pixel comparison below was made by the phase.
+
+**Hand-off gap** (the thread leaving the margin for the scene, and back; phase): 0 to 1 px in Chrome and WebKit at 1440, 1024 and 820 px wide.
+
+**Determinism** (phase): 0 px difference in the stage between a slow wheel scroll and a jump to the same position.
+
+**Draw calls** (phase): 77 to 118 across the story.
+
+**Scroll** (phase): `CPU=4 npm run perf:scroll` probe, 2,850 frames: median, 95th and 99th percentile all 16.7 ms (60 Hz); 8 tasks over 16.7 ms, the longest 23.8 ms, all inside the scene's frame callback.
+
+**Home HTML:** 33.7 KB gzip (32.3 KB before this branch).
+
+**Lighthouse:** not yet run on this build.
+
+**Not yet run:** 120 Hz scroll (`HEADED=1 npm run perf:scroll`), a real phone, Firefox.
+
 ## Design audit build (9 December 2026)
 
 Measured after items 1 to 18 of the design audit (branch `design-audit`), on the production build, Chrome 158 and Playwright WebKit 27.2, on mains power. The sections below this one are from earlier builds unless they say otherwise.

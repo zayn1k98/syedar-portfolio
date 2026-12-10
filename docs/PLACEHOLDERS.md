@@ -28,6 +28,9 @@ No personal writing was supplied, so these were composed from the facts in the b
 | Act IV, three short essays: assuming the network will fail, showing a result before it is confirmed, keeping layers separate | `src/content/acts.ts`, `depth.essays` (flag: `essaysDraft`) |
 | "Lessons" section of all four case studies | each file in `src/content/case-studies/` |
 | "Decisions" section of Student Experience | `student-experience.ts` |
+| Act IV's illustration note: "Each dot is a part and each line is something it depends on. The heavy line is one request finding its way down…" | `src/content/acts.ts`, `depth.diagramNote` (needs new wording, below) |
+
+That note still describes the old dots-and-lines drawing. Act IV is now one 3D system that is taken apart and put back together (see `docs/CREATIVE-RATIONALE.md`), so the note needs new wording from Syed. It keeps its "Illustration" mark.
 
 Delete the `draft: true` (or `essaysDraft: true`) flag beside a passage once it is rewritten and the mark disappears.
 
