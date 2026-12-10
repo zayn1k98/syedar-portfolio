@@ -54,12 +54,17 @@
   }
 }
 
-/* The one link beside the name, as quiet as the others were: muted text, the underline draws in on hover.
+/* The one link beside the name: text, not a button. The accent is on the arrow at rest and takes the text on
+   hover and focus; the underline draws in from the left and the arrow leans a few px toward where it goes.
    A 44px-tall target without moving the text. */
 .reach {
   --i: 0;
   position: relative;
-  color: var(--muted);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink);
+  transition: color var(--dur-s) var(--ease-out);
 }
 
 .reach::before {
@@ -70,8 +75,80 @@
   translate: 0 -50%;
 }
 
-.reach:hover {
-  color: var(--ink);
+.reachText {
+  position: relative;
+}
+
+.reachText::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 -3px;
+  height: 1px;
+  background: currentColor;
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform var(--dur-s) var(--ease-out);
+}
+
+.arrow {
+  width: 12px;
+  height: 12px;
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: transform var(--dur-s) var(--ease-out);
+}
+
+.reach:focus-visible {
+  color: var(--accent);
+  outline-offset: 6px;
+}
+
+.reach:focus-visible .reachText::after {
+  transform: none;
+}
+
+.reach:focus-visible .arrow {
+  transform: translateX(3px);
+}
+
+@media (hover: hover) {
+  .reach:hover {
+    color: var(--accent);
+  }
+
+  .reach:hover .reachText::after {
+    transform: none;
+  }
+
+  .reach:hover .arrow {
+    transform: translateX(3px);
+  }
+}
+
+/* Nothing moves: the underline is simply there, and the arrow stays put. */
+@media (prefers-reduced-motion: reduce) {
+  .reach,
+  .reachText::after,
+  .arrow {
+    transition-duration: 0s !important;
+  }
+
+  .reach .arrow {
+    transform: none !important;
+  }
+}
+
+:global(.no-motion) .reach,
+:global(.no-motion) .reachText::after,
+:global(.no-motion) .arrow {
+  transition-duration: 0s !important;
+}
+
+:global(.no-motion) .reach .arrow {
+  transform: none !important;
 }
 
 .theme {

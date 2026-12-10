@@ -155,7 +155,7 @@ for (const route of ROUTES) {
   await page.context().close();
 }
 
-// 5b. The opening: the name is shown once (the signature), the header is the signature, "Get in touch" and the
+// 5b. The opening: the name is shown once (the signature), the header is the signature, "Let's talk" and the
 // theme switch and nothing else, and the chapter index names every act.
 {
   const page = await open("/");
@@ -175,8 +175,8 @@ for (const route of ROUTES) {
   });
   const header = info.header.join("|");
   check(
-    "opening: name shown once; header is the signature, Get in touch and the theme switch only; chapters named",
-    info.names === 1 && info.h1.includes("Syed Abdur Rahman") && info.marks === "StoryI,PersonII,WorkIII,BeneathIV,NextV" && info.current === "Act I, The Opening" && info.navs === 0 && header === "A:#story:Syed Abdur Rahman|A:#contact:Get in touch|BUTTON::Switch to dark themeSwitch to light theme",
+    "opening: name shown once; header is the signature, Let's talk and the theme switch only; chapters named",
+    info.names === 1 && info.h1.includes("Syed Abdur Rahman") && info.marks === "StoryI,PersonII,WorkIII,BeneathIV,NextV" && info.current === "Act I, The Opening" && info.navs === 0 && header === "A:#story:Syed Abdur Rahman|A:#contact:Let's talk|BUTTON::Switch to dark themeSwitch to light theme",
     JSON.stringify(info),
   );
   await page.context().close();
@@ -521,7 +521,7 @@ for (const route of ROUTES) {
   }
 }
 
-// 5c. The header fits where it is tightest: the signature beside "Get in touch" and the switch.
+// 5c. The header fits where it is tightest: the signature beside "Let's talk" and the switch.
 {
   let ok = true;
   const seen = [];
@@ -711,7 +711,7 @@ for (const [path, width] of [["/", 390], [`/work/${CASES[0]}`, 1440]]) {
   await desk.click('#work a[href^="/work/"]');
   await desk.waitForURL("**/work/**");
   await desk.waitForTimeout(900);
-  await desk.click('header a:has-text("Get in touch")');
+  await desk.click('header a[href="/#contact"]');
   await desk.waitForURL("**/#contact");
   await desk.waitForTimeout(2500);
   // With 3D the way to the contact is long (the rebuild), so the jump lands on the contact block, not the section's top.
@@ -747,7 +747,7 @@ for (const [path, width] of [["/", 390], [`/work/${CASES[0]}`, 1440]]) {
 }
 
 // 9. Mobile navigation: sheet opens with focus inside, lists the five acts with their numerals, targets are
-// large, Escape closes it and gives focus back, a chapter link closes it and moves the page; "Get in touch" in the bar.
+// large, Escape closes it and gives focus back, a chapter link closes it and moves the page; "Let's talk" in the bar.
 {
   const page = await open("/", { width: 390 });
   const bar = await page.evaluate(() => document.querySelector('button[aria-haspopup="dialog"]').parentElement.querySelector("a")?.textContent.trim());
@@ -765,8 +765,8 @@ for (const [path, width] of [["/", 390], [`/work/${CASES[0]}`, 1440]]) {
     const d = document.querySelector("dialog");
     return { open: d.open, acts: [...d.querySelectorAll("ol a")].map((a) => a.textContent.trim()).join("|"), minTarget: Math.min(...[...d.querySelectorAll("a, button")].map((e) => e.getBoundingClientRect().height)) };
   });
-  const keyboard = bar === "Get in touch" && opened.focus && opened.label === "Chapters" && !escaped.open && escaped.back === "dialog" && sheet.acts === "IThe Opening|IIThe Person|IIIThe Work|IVBeneath the Surface|VThe Next Thing";
-  check("mobile sheet: Get in touch in the bar; the sheet takes focus, lists the five acts numbered, Escape closes it", keyboard, JSON.stringify({ bar, opened, escaped, acts: sheet.acts }));
+  const keyboard = bar === "Let's talk" && opened.focus && opened.label === "Chapters" && !escaped.open && escaped.back === "dialog" && sheet.acts === "IThe Opening|IIThe Person|IIIThe Work|IVBeneath the Surface|VThe Next Thing";
+  check("mobile sheet: Let's talk in the bar; the sheet takes focus, lists the five acts numbered, Escape closes it", keyboard, JSON.stringify({ bar, opened, escaped, acts: sheet.acts }));
   await page.click('dialog a[href="#work"]');
   await page.waitForTimeout(900);
   const after = await page.evaluate(() => ({ open: document.querySelector("dialog").open, top: Math.round(document.querySelector("#work").getBoundingClientRect().top) }));

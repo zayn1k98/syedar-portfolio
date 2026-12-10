@@ -112,8 +112,11 @@ export function Nav() {
           {site.name}
         </ActLink>
         {/* The only link beside the name: the chapters are the index's (desktop) or the sheet's (phones). */}
-        <ActLink id="contact" className={`link ${styles.reach}`} plain>
-          Get in touch
+        <ActLink id="contact" className={styles.reach} plain>
+          <span className={styles.reachText}>Let&apos;s talk</span>
+          <svg className={styles.arrow} viewBox="0 0 12 12" aria-hidden>
+            <path d="M1.5 6h8.5M6.5 2.5 10 6l-3.5 3.5" />
+          </svg>
         </ActLink>
         <ThemeSwitch />
       </header>
@@ -149,7 +152,7 @@ export function Nav() {
           <span className={styles.caret} aria-hidden />
         </button>
         <ActLink id="contact" className={styles.barContact} plain>
-          Get in touch
+          Let&apos;s talk
         </ActLink>
       </div>
 
