@@ -1,4 +1,4 @@
-import { GUTTER_X } from "@/config";
+import { GUTTER_X, PORT_X } from "@/config";
 import { closing } from "@/content/acts";
 import { claims } from "@/content/claims";
 import { site } from "@/content/site";
@@ -9,6 +9,7 @@ import { ActLabel } from "./ActLabel";
 import styles from "./acts.module.css";
 
 const { contact } = site;
+const gutter = `M${GUTTER_X} 0V100`;
 const strip = (url: string) => url.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "");
 
 const rows: [string, string | null, string | null][] = [
@@ -20,44 +21,59 @@ const rows: [string, string | null, string | null][] = [
 export function ActClose() {
   return (
     <section id="contact" data-act="contact" aria-labelledby="contact-title">
-      <Chapter as="div" line={`M${GUTTER_X} 0V100`} className={styles.act}>
-        <div className="wrap">
-          <ActLabel id="contact" />
-          <div className={`grid ${styles.close}`}>
-            <h2 id="contact-title" className={`h2 ${styles.heading}`}>
-              {closing.heading}
-            </h2>
-            <div className={styles.closeText}>
-              {closing.paragraphs.map((p, i) => (
-                <p key={i} className={i === 0 ? "lede" : undefined}>
-                  {p}
-                </p>
-              ))}
+      {/* The end of the system story's track (see SystemStory): the stage is still pinned beside these beats. */}
+      <div data-track="out">
+        <Chapter as="div" line={gutter} className={styles.act}>
+          <div className="wrap">
+            <ActLabel id="contact" />
+            <div className={`grid ${styles.close}`}>
+              <h2 id="contact-title" data-beat="rebuild" className={`h2 ${styles.heading}`}>
+                {closing.heading}
+              </h2>
+              <div data-beat="rest" className={styles.closeText}>
+                {closing.paragraphs.map((p, i) => (
+                  <p key={i} className={i === 0 ? "lede" : undefined}>
+                    {p}
+                  </p>
+                ))}
+              </div>
             </div>
+          </div>
+        </Chapter>
+      </div>
+
+      {/* With the 3D stage only: the line leaves the stage's exit port and comes back to the gutter. */}
+      <div data-bend>
+        <Chapter as="div" line={`M${PORT_X} 0V25C${PORT_X} 70 ${GUTTER_X} 50 ${GUTTER_X} 100`} className={styles.bend} />
+      </div>
+
+      <Chapter as="div" line={gutter} className={styles.reach}>
+        <div className="wrap">
+          <div className={`grid ${styles.close}`}>
             <div className={styles.contact}>
               <h3 className="head">{closing.contactLabel}</h3>
               <dl>
-              {rows.map(([label, text, href]) => (
-                <div key={label} className={styles.contactRow}>
-                  <dt className="small">{label}</dt>
+                {rows.map(([label, text, href]) => (
+                  <div key={label} className={styles.contactRow}>
+                    <dt className="small">{label}</dt>
+                    <dd>
+                      {href ? (
+                        <a className="textlink" href={href}>
+                          {text}
+                        </a>
+                      ) : (
+                        // No address yet, so no link: a dead mailto would be worse than an honest gap.
+                        <Proof kind="placeholder">To be added by Syed.</Proof>
+                      )}
+                    </dd>
+                  </div>
+                ))}
+                <div className={styles.contactRow}>
+                  <dt className="small">Where</dt>
                   <dd>
-                    {href ? (
-                      <a className="textlink" href={href}>
-                        {text}
-                      </a>
-                    ) : (
-                      // No address yet, so no link: a dead mailto would be worse than an honest gap.
-                      <Proof kind="placeholder">To be added by Syed.</Proof>
-                    )}
+                    Based in {site.location}. {closing.reach}
                   </dd>
                 </div>
-              ))}
-              <div className={styles.contactRow}>
-                <dt className="small">Where</dt>
-                <dd>
-                  Based in {site.location}. {closing.reach}
-                </dd>
-              </div>
               </dl>
             </div>
           </div>

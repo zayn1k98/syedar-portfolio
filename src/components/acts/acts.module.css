@@ -287,13 +287,55 @@
 
 /* ---------- Act IV ---------- */
 
-.essays {
+/* Holds the intro's bottom margin, so the bend below starts where this stretch's line ends. */
+.head {
+  display: flow-root;
+}
+
+/* Shown with the 3D stage only (see SystemStory): room for the line to cross to the stage's port and back. */
+.bend {
+  height: 36svh;
+}
+
+/* The beats, one column: beside the stage on desktop, under the band on tablets, with the drawings on phones. */
+.track {
   row-gap: var(--s12);
-  margin-top: var(--s16);
+  padding-block: var(--s8);
+}
+
+.track > * {
+  grid-column: 1 / -1;
+}
+
+.layers {
+  display: grid;
+  gap: var(--s6);
+}
+
+.layer {
+  display: grid;
+  grid-template-columns: 2.5rem 1fr;
+  align-items: baseline;
+  row-gap: 4px;
+  max-width: 34rem;
+}
+
+.layerName {
+  font-weight: 500;
+}
+
+.layerBody {
+  grid-column: 2;
+  color: var(--muted);
+}
+
+.overview {
+  display: grid;
+  gap: var(--s3);
+  max-width: 34rem;
 }
 
 .essay {
-  grid-column: 1 / -1;
   display: grid;
   gap: var(--s2);
   align-content: start;
@@ -440,6 +482,11 @@
   max-width: 34rem;
 }
 
+/* The contact block, on the line again once it has left the stage. */
+.reach {
+  padding-top: var(--s6);
+}
+
 .contact {
   grid-column: 1 / -1;
   display: grid;
@@ -543,17 +590,8 @@
     width: calc(100vw - var(--margin) * 2 - 4rem);
   }
 
-  .essay:nth-child(1) {
-    grid-column: 1 / span 6;
-  }
-
-  .essay:nth-child(2) {
-    grid-column: 7 / span 6;
-    margin-top: var(--s16);
-  }
-
-  .essay:nth-child(3) {
-    grid-column: 3 / span 6;
+  .track > * {
+    grid-column: 1 / span 9;
   }
 
   .closeText {
@@ -610,20 +648,11 @@
     width: calc(100vw - var(--margin) * 2 - (100vw - var(--margin) * 2 + var(--gap)) / 12 - 4rem);
   }
 
-  .essay:nth-child(1) {
-    grid-column: 2 / span 4;
-  }
-
-  .essay:nth-child(2) {
-    grid-column: 8 / span 4;
-  }
-
-  .essay:nth-child(3) {
-    grid-column: 4 / span 4;
-  }
-
+  /* The left half: the stage frames the system in the right half. */
+  .track > *,
+  .close .heading,
   .closeText {
-    grid-column: 2 / span 6;
+    grid-column: 2 / span 5;
   }
 
   .contact {

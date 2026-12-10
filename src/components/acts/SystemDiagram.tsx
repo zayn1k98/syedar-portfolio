@@ -32,7 +32,7 @@ const route = `M${inX} 6V${at(ROUTE[0])[1]}${through(ROUTE).replace("M", "L")}L$
  * The 2D version, and the only one phones get: five plates of parts, every dependency between them,
  * and one request (the Unfolding Line) finding its way down. Signals move along it and a few other links.
  */
-function Flat({ selected, onSelect }: { selected: number; onSelect: (i: number) => void }) {
+export function Flat({ selected, onSelect }: { selected: number; onSelect: (i: number) => void }) {
   return (
     <svg viewBox={`-200 0 400 ${BOTTOM + 50}`} className={styles.flat} aria-hidden>
       {layers

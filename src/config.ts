@@ -10,3 +10,5 @@ export const features = {
 export const LINE_X = { desktop: 72, mobile: 78 };
 /** The gutter the line runs down for the rest of the page (percentage of the width). */
 export const GUTTER_X = 2.5;
+/** Where the line enters the Act IV–V stage at its top and leaves it at its bottom (percentage of the width). */
+export const PORT_X = 75;

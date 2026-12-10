@@ -4,6 +4,7 @@ import { ActOne } from "@/components/acts/ActOne";
 import { ActThree } from "@/components/acts/ActThree";
 import { ActTwo } from "@/components/acts/ActTwo";
 import { Intro } from "@/components/Intro";
+import { SystemStory } from "@/components/SystemStory";
 
 // The home page is the whole story, in order. To restore the career timeline, add a
 // "journey" act to src/content/site.ts and render it between ActFour and ActClose.
@@ -14,8 +15,10 @@ export default function Home() {
       <ActOne />
       <ActTwo />
       <ActThree />
-      <ActFour />
-      <ActClose />
+      <SystemStory>
+        <ActFour />
+        <ActClose />
+      </SystemStory>
     </>
   );
 }

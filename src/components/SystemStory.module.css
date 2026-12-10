@@ -1,0 +1,89 @@
+.story {
+  position: relative;
+}
+
+/* Laid over the track by SystemStory (top and height are measured). First in the story, so the text paints over it. */
+.rail {
+  position: absolute;
+  inset-inline: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.story:not([data-3d]) .rail {
+  visibility: hidden;
+}
+
+/* The same width as the chapters, so the scene's thread lands on the 2D line's port to the pixel. */
+.stage {
+  position: sticky;
+  top: var(--header);
+  height: calc(100svh - var(--header));
+}
+
+.scene {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity var(--dur-m) var(--ease-in-out);
+}
+
+.scene[data-ready] {
+  opacity: 1;
+}
+
+/* The still system drawing in the overview beat. */
+.flat {
+  max-width: 24rem;
+  aspect-ratio: 4 / 5;
+}
+
+/* Its plates are not buttons here. */
+.flat g {
+  cursor: auto;
+}
+
+/* With 3D live: the drawings give way to the scene, the line bends to the stage and back, the track's own line
+   (and its nib) steps aside, and each beat gets enough scroll to play. Without it, all of this is a plain page. */
+.story[data-3d] [data-flat],
+.story[data-3d] [data-track] > * > svg[data-thread] {
+  display: none;
+}
+
+/* Collapsed rather than display: none. A line created by display coming back keeps the scroll range it was made
+   with (Chrome drew both bends in full from the top of the page), so these stay in the page at no height. */
+.story:not([data-3d]) [data-bend] > * {
+  height: 0;
+  visibility: hidden;
+}
+
+/* Chapter shows its nib with a stronger selector; visibility is the one property it leaves alone. */
+.story[data-3d] [data-track] > * > span[aria-hidden] {
+  visibility: hidden;
+}
+
+.story[data-3d] [data-beat] {
+  min-height: 70svh;
+  align-content: start;
+}
+
+/* Tablets: a band at the top of the screen, on the page's own paper, with the text scrolling under it. The track
+   starts and ends a band's height away, so no beat is ever under the band. */
+@media (max-width: 1023px) {
+  .rail {
+    z-index: 1;
+  }
+
+  .stage {
+    height: 46svh;
+    background: var(--bg);
+  }
+
+  .story[data-3d] [data-track="in"] {
+    padding-top: 46svh;
+  }
+
+  .story[data-3d] [data-track="out"] {
+    padding-bottom: 46svh;
+  }
+}
