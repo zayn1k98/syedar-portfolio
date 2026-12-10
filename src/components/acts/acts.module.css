@@ -489,48 +489,138 @@
   row-gap: var(--s6);
 }
 
+/* The closing hero: the act's heading at the scale of the opening's, its last words in the hero's italic accent. */
+.closeHeading {
+  grid-column: 1 / -1;
+  max-width: 8em;
+  font-size: clamp(2.75rem, 7.2vw - 1rem, 6rem);
+  line-height: 0.98;
+  letter-spacing: -0.02em;
+}
+
+.keyLine {
+  display: inline-block;
+  white-space: nowrap;
+}
+
+.key {
+  font-style: italic;
+  letter-spacing: -0.03em;
+  color: var(--accent);
+}
+
 .closeText {
   grid-column: 1 / -1;
   display: grid;
-  gap: 1.1em;
+  gap: var(--s3);
   max-width: 34rem;
+  margin-top: var(--s6);
 }
 
-/* The contact block, on the line again once it has left the stage. */
+.closeLede {
+  font-size: clamp(1.375rem, 1rem + 1.1vw, 2rem);
+  line-height: 1.35;
+  letter-spacing: -0.005em;
+}
+
+.closeBody {
+  font-size: clamp(1.0625rem, 0.95rem + 0.4vw, 1.375rem);
+  line-height: 1.55;
+  color: var(--muted);
+}
+
+/* The invitation and the ways to reach Syed: one large line, and beside it (below it on a phone) the channels,
+   email first as the one to act on. No boxes: type, space and the grid. */
 .reach {
-  padding-top: var(--s6);
+  padding-top: var(--s8);
 }
 
-.contact {
+.talk {
+  row-gap: var(--s6);
+  align-items: start;
+}
+
+.invite {
+  grid-column: 1 / -1;
+  font-size: clamp(2.5rem, 1.6rem + 2.4vw, 3.5rem);
+  line-height: 1;
+}
+
+.channels {
   grid-column: 1 / -1;
   display: grid;
-  gap: var(--s2);
+  gap: var(--s4);
 }
 
-.contact dl {
-  border-top: 1px solid var(--rule);
-}
-
-.contactRow {
+.channels dl {
   display: grid;
-  grid-template-columns: 6.5rem 1fr;
-  gap: var(--s2);
-  align-items: baseline;
-  padding-block: var(--s2);
-  border-bottom: 1px solid var(--rule);
+  gap: var(--s3);
 }
 
+.channel {
+  display: grid;
+  gap: 2px;
+}
+
+.channel dd {
+  font-size: clamp(1.125rem, 1rem + 0.35vw, 1.375rem);
+  line-height: 1.35;
+}
+
+.primary dd {
+  font-size: clamp(1.375rem, 1.1rem + 0.8vw, 1.875rem);
+}
+
+.channelLink {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-decoration-color: var(--rule);
+  text-underline-offset: 0.22em;
+  transition: text-decoration-color var(--dur-s) var(--ease-out), color var(--dur-s) var(--ease-out);
+}
+
+.channelLink:hover,
+.channelLink:focus-visible {
+  color: var(--accent);
+  text-decoration-color: currentColor;
+}
+
+.arrow {
+  display: inline-block;
+  margin-left: 0.35em;
+  color: var(--muted);
+  transition: translate var(--dur-s) var(--ease-out), color var(--dur-s) var(--ease-out);
+}
+
+.channelLink:hover .arrow,
+.channelLink:focus-visible .arrow {
+  color: inherit;
+  translate: 2px 0;
+}
+
+.where {
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+/* The last stretch: the line comes down to the last line and rests at it (REST in ActClose.tsx, 78% down). */
 .coda {
-  height: 64svh;
-  display: flex;
-  align-items: flex-end;
+  position: relative;
+  height: max(15rem, 34svh);
+}
+
+.lastLine {
+  position: absolute;
+  inset-inline: 0;
+  top: 78%;
+  translate: 0 -50%;
 }
 
 .footer {
-  width: 100%;
   display: grid;
   gap: var(--s3);
-  padding-bottom: calc(56px + var(--s4));
+  padding-block: var(--s4) calc(56px + var(--s4));
 }
 
 .footerRow,
@@ -608,16 +698,20 @@
     grid-column: 1 / span 9;
   }
 
+  .closeHeading {
+    grid-column: 1 / span 9;
+  }
+
   .closeText {
     grid-column: 1 / span 7;
   }
 
-  .contact {
-    grid-column: 1 / span 9;
+  .invite {
+    grid-column: 1 / span 6;
   }
 
-  .contactRow {
-    grid-template-columns: 9rem 1fr;
+  .channels {
+    grid-column: 7 / span 6;
   }
 
   .footer {
@@ -662,7 +756,7 @@
     width: calc(100vw - var(--margin) * 2 - (100vw - var(--margin) * 2 + var(--gap)) / 12 - 4rem);
   }
 
-  .close .heading,
+  .closeHeading,
   .closeText {
     grid-column: 2 / span 6;
   }
@@ -670,7 +764,7 @@
   /* With 3D, the left half: the stage frames the system in the right half (data-3d is on SystemStory's root).
      Without it (reduced motion, no WebGL) the acts keep the editorial layout above. */
   [data-3d] .track > *,
-  [data-3d] .close .heading,
+  [data-3d] .closeHeading,
   [data-3d] .closeText {
     grid-column: 2 / span 5;
   }
@@ -680,7 +774,11 @@
     margin-right: calc(50vw - var(--margin));
   }
 
-  .contact {
-    grid-column: 2 / span 7;
+  .invite {
+    grid-column: 2 / span 5;
+  }
+
+  .channels {
+    grid-column: 8 / span 4;
   }
 }

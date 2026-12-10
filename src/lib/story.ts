@@ -10,7 +10,7 @@ export const story = {
   /**
    * Where progress passes each knot, as pairs (scrollY, progress), increasing. A beat starts as its top reaches the
    * reading line; one whose text is held ([data-hold], sticky) starts as its text sticks and runs to 0.95 as it is
-   * let go, so its motion plays while the text holds still. The last knot is the end of the last beat.
+   * let go, so its motion plays while the text holds still (an essay's held text spans 0.1..0.9, see SystemStory). The last knot is the end of the last beat.
    */
   knots: [] as number[],
   names: [] as string[],

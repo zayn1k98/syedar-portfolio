@@ -116,7 +116,7 @@ export const closing = {
     "If you're working on something, or you have a problem that's still a tangle, I'd like to hear about it.",
     "Whether it's a question, a project, or just a conversation about how things work, my inbox is open.",
   ],
-  contactLabel: "Get in touch",
+  contactLabel: "Let's talk.",
   /** Follows the location in the contact block. */
   reach: "Happy to talk across time zones.",
   lastLine: "Still figuring it out.",

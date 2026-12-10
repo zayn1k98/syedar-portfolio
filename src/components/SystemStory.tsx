@@ -143,8 +143,11 @@ export function SystemStory({ children }: { children: React.ReactNode }) {
         const style = hold && getComputedStyle(hold);
         // A held text is the beat's first visible child, so it sticks once the beat's top reaches its sticky top.
         const at = Math.max(knots[knots.length - 2] ?? -Infinity, box.top + scrollY - (style?.position === "sticky" ? parseFloat(style.top) : read * innerHeight));
-        knots.push(at, i);
-        if (hold && style?.position === "sticky") knots.push(Math.max(at + 1, box.bottom + scrollY - hold.offsetHeight - parseFloat(style.top)), i + 0.95);
+        // An essay's text is held over the middle 0.1..0.9 of its beat: the first and last tenth are the scroll
+        // between essays, where one text leaves and the next arrives while the scene reframes (anatomy's essay()).
+        const [held, let_go] = beats[i].dataset.beat!.startsWith("essay-") ? [0.1, 0.9] : [0, 0.95];
+        knots.push(at, i + held);
+        if (hold && style?.position === "sticky") knots.push(Math.max(at + 1, box.bottom + scrollY - hold.offsetHeight - parseFloat(style.top)), i + let_go);
       }
       const end = beats[beats.length - 1].getBoundingClientRect().bottom + scrollY - read * innerHeight;
       knots.push(Math.max(end, knots[knots.length - 2] + 1), beats.length);

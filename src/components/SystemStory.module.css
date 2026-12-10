@@ -94,6 +94,10 @@
 
 .story[data-3d] [data-beat^="essay-"] {
   --play: 150svh;
+  /* Between one held text and the next: the outgoing text has risen into the upper part of the screen before the
+     next one comes in at the bottom (just under half the screen the text is held against). */
+  --region: calc(100svh - var(--header));
+  margin-top: calc(0.45 * var(--region));
 }
 
 /* The text is held at the centre of what it is held against (measured, see SystemStory), and the next beat's text
@@ -103,8 +107,15 @@
   top: var(--hold-top, calc(var(--header) + 14svh));
 }
 
+/* The line's way out of the stage, back to the gutter for the invitation: a little shorter than the way in, so the
+   paragraphs are still on screen as the invitation arrives. */
+.story[data-3d] [id="contact"] [data-bend] > * {
+  height: 30svh;
+}
+
+/* The system comes to rest over the paragraphs (the first half of this beat), then leaves with them. */
 .story[data-3d] [data-beat="rest"] {
-  min-height: 56svh;
+  min-height: 44svh;
 }
 
 /* One layer at a time: a layer's text (and the overview's note) shows while its beat plays, and the next one takes
@@ -122,9 +133,15 @@
   opacity: 1;
 }
 
-/* The rebuild plays out under the heading, before the paragraphs arrive. */
+/* Act V: the rebuild starts as the last essay leaves, with the column clear; the label and heading come in as it
+   nears completion (the lead is the stretch before them) and the paragraphs follow straight on, as the system comes
+   to rest beside them. The act's own top padding is the lead's here. */
+.story[data-3d] [data-track="out"] > * {
+  padding-top: 0;
+}
+
 .story[data-3d] [data-beat="rebuild"] {
-  min-height: 90svh;
+  padding-top: 70svh;
 }
 
 /* Before the first beat: the system, assembled, pinned while the thread finds its way in and the first layer's text
@@ -153,9 +170,13 @@
     padding-bottom: var(--s4);
   }
 
-  /* The rebuild needs its room here too; the heading goes under the band for the last of it. */
+  /* Under the band, the text is held against the screen below it. */
+  .story[data-3d] [data-beat^="essay-"] {
+    --region: calc(54svh - var(--header));
+  }
+
   .story[data-3d] [data-beat="rebuild"] {
-    min-height: 70svh;
+    padding-top: 30svh;
   }
 
   /* Keyboard focus is brought into view below the band, not under it. */

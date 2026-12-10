@@ -468,8 +468,10 @@ export function sample(p: number, out: Sample) {
   }
   layerWeight[LAYERS] = 1 - focus * (1 - (layerWeight[3] - 0.28) / 0.72) * 0.6;
 
-  // The essays, each over its own beat's 0..1 (before it, everything at its start; after it, at its end).
-  const u1 = p - ESSAY, u2 = p - ESSAY - 1, u3 = p - ESSAY - 2;
+  // The essays, each over 0..1 of its held text, the middle 0.1..0.9 of its beat (see SystemStory): before it,
+  // everything at its start; after it, at its end.
+  const inEssay = (b: number) => (p - b - 0.1) / 0.8;
+  const u1 = inEssay(ESSAY), u2 = inEssay(ESSAY + 1), u3 = inEssay(ESSAY + 2);
   const e1 = essay(p, ESSAY), e2 = essay(p, ESSAY + 1), e3 = essay(p, ESSAY + 2);
   // optimistic: the framing widens to follow the save to storage and back.
   // Widened (restrained) for the save's way to storage, and again while the second one is held at the network.
@@ -566,7 +568,7 @@ export function sample(p: number, out: Sample) {
   for (let n = 0; n < 2; n++) row(out, NEW[n], Math.max(0, shift - 1 - n), ease((shift - n) / 0.3), rowK);
   out.row[0] = seg(u2, 0.5, 0.55);
   out.row[1] = 0;
-  out.row[2] = seg(u2, 0.91, 0.93);
+  out.row[2] = seg(u2, 0.905, 0.935);
   out.row[3] = pulse(u2, 0.7, 0.73, 0.84, 0.87);
   // The queue's slot holds the request until it is confirmed.
   const queued = pulse(u2, 0.21, 0.24, 0.49, 0.52) + pulse(u2, 0.63, 0.66, 0.91, 0.94);
@@ -581,10 +583,10 @@ export function sample(p: number, out: Sample) {
     out.lit[INDEX.stateSocket] = Math.max(out.lit[INDEX.stateSocket], pulse(u2, 0.855, 0.865, 0.875, 0.885));
     out.tag[TAG["Shown at once@newCard0"]] = pulse(u2, 0.14, 0.17, 0.3, 0.34);
     // Not while the save has failed: then nothing is pending, the row is simply not confirmed.
-    out.tag[TAG["Pending@pending2"]] = pulse(u2, 0.22, 0.25, 0.48, 0.51) + pulse(u2, 0.64, 0.66, 0.68, 0.7) + pulse(u2, 0.86, 0.88, 0.9, 0.92);
+    out.tag[TAG["Pending@pending2"]] = pulse(u2, 0.22, 0.25, 0.48, 0.51) + pulse(u2, 0.63, 0.66, 0.68, 0.71) + pulse(u2, 0.855, 0.88, 0.9, 0.925);
     out.tag[TAG["Saved@remote3"]] = pulse(u2, 0.36, 0.39, 0.48, 0.52);
-    out.tag[TAG["Confirmed@newCard0"]] = pulse(u2, 0.52, 0.55, 0.6, 0.62);
-    out.tag[TAG["Confirmed@newCard1"]] = pulse(u2, 0.915, 0.935, 0.96, 0.98);
+    out.tag[TAG["Confirmed@newCard0"]] = pulse(u2, 0.52, 0.55, 0.595, 0.625);
+    out.tag[TAG["Confirmed@newCard1"]] = pulse(u2, 0.91, 0.94, 0.955, 0.985);
   }
 
   // ---- "Keep each part ignorant of the rest." ----
